@@ -1156,7 +1156,8 @@
       name: $("account_name").value.trim(),
       account_type: $("account_type").value || "corporate",   // boşsa Kurumsal
       assign_me_as_success_manager: dlgAssign.checked,
-      only_core: dlgOnlyCore
+      only_core: dlgOnlyCore,
+      tags: tags.slice()
     };
     Array.prototype.forEach.call(dlgFields.querySelectorAll("input[data-key]"), function (cb) {
       if (cb.checked && !cb.disabled) {
@@ -1417,7 +1418,8 @@
           phone_number: c.phone_problem ? null : phone,
           // Asistanın bulduğu alan adı, hesap adıyla ilgisiz görünüyorsa gönderilmez.
           domain_name: domain && !c.domain_problem && ($("domain").dataset.src !== "asistan" || !c.domain_warning) ? domain : null,
-          only_core: false
+          only_core: false,
+          tags: tags.slice()
         };
         // Kontrol yapılamadıysa (yavaşlık hariç) ya da GÜÇLÜ eşleşme varsa: sohbette sor.
         if (c.lookup_error && !c.lookup_timeout) {

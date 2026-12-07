@@ -222,9 +222,30 @@ pub struct CrmCreateRequest {
     pub phone_number: Option<String>,
     #[serde(default)]
     pub domain_name: Option<String>,
-    /// `true` ise ek alanlar hiç gönderilmez, sadece 3 temel alan gider.
+    /// `true` ise ek alanlar hiç gönderilmez, sadece temel alanlar gider.
     #[serde(default)]
     pub only_core: bool,
+    /// Etiketler. PlusClouds'un kendi Create Account formu `"tags": ["a", "b"]` gönderiyor
+    /// (kullanıcı tarayıcının Network sekmesinden doğruladı, 2026-12-07), bu yüzden temel alanlara dahil.
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
+/// Etiketleri temizler: boşlukları kırpar, boşları ve tekrarları atar, en fazla 20 etiket, her biri en fazla 50 karakter.
+pub fn clean_tags(tags: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in tags {
+        let t: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
+        let t: String = t.chars().take(50).collect();
+        if t.is_empty() || out.iter().any(|o| o.to_lowercase() == t.to_lowercase()) {
+            continue;
+        }
+        out.push(t);
+        if out.len() == 20 {
+            break;
+        }
+    }
+    out
 }
 
 /// Başarılı olunca tarayıcıya dönen JSON.
@@ -358,12 +379,16 @@ impl CrmClient {
         };
         let sent_at = unix_now();
 
-        // d) Kesin çalıştığını bildiğimiz 3 temel alan (curl ile test edildi).
-        let core = json!({
+        // d) Kesin çalıştığını bildiğimiz temel alanlar (curl ile test edildi; etiketler PlusClouds formundan doğrulandı).
+        let mut core = json!({
             "name": name,
             "iam_account_type_id": type_id,
             "assign_me_as_success_manager": req.assign_me_as_success_manager,
         });
+        let tags = clean_tags(&req.tags);
+        if !tags.is_empty() {
+            core["tags"] = json!(tags);
+        }
 
         // e) Güvenlik: yanlış alan adı (softonic, wikipedia...) ve uydurma telefonları göndermeyiz.
         let mut req = req;
@@ -1058,6 +1083,14 @@ fn error_message(body: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn etiketler_temizlenir() {
+        let raw = vec!["  Otel ".to_owned(), "otel".to_owned(), "".to_owned(), "Zincir   Otel".to_owned()];
+        assert_eq!(super::clean_tags(&raw), vec!["Otel".to_owned(), "Zincir Otel".to_owned()]);
+        let many: Vec<String> = (0..30).map(|i| format!("e{i}")).collect();
+        assert_eq!(super::clean_tags(&many).len(), 20);
+    }
+
     use super::*;
 
     #[test]
