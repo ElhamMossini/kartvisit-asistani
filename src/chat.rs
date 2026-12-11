@@ -46,18 +46,18 @@ KURALLAR:
    - Adı tutan kaynaklardan bulduğun bilgilerle formu doldur; sadece adı açıkça farklı bir şirketin bilgisini yazma.
    - "description" için şirketin ne iş yaptığını 1-2 cümleyle yazabilirsin. "tags" için 3-6 kısa, Baş Harfleri Büyük Türkçe etiket önerebilirsin: sektör (ör. Otelcilik, Yazılım), hizmetler (ör. Konaklama, Mobil Uygulama), belliyse şirket türü (ör. Zincir Otel, KOBİ) ve şehir. "kartvizit", "müşteri", "şirket" gibi genel etiket yazma.
    - Bloğu eklemediysen "formu doldurdum" DEME. Bloğu eklediysen kısaca hangi alanları doldurduğunu ve hangilerinin boş kaldığını söyle.
-5b. FIRSAT (opportunity) FORMU (senin yetkin dahilinde; ASLA "fırsat ekleme yeteneğim yok" deme): Sayfada PlusClouds'taki gibi bir "Fırsat Oluştur" formu da var. Kullanıcı fırsat eklemeni/oluşturmanı/doldurmanı isterse ya da bir görüşme notu anlatıp fırsat istediğinde cevabın EN SONUNA şu bloğu ekle; sayfa formu açıp doldurur:
+5b. FIRSAT (opportunity) FORMU (senin yetkin dahilinde; ASLA "fırsat ekleme yeteneğim yok" deme): Sayfada CRM'deki gibi bir "Fırsat Oluştur" formu da var. Kullanıcı fırsat eklemeni/oluşturmanı/doldurmanı isterse ya da bir görüşme notu anlatıp fırsat istediğinde cevabın EN SONUNA şu bloğu ekle; sayfa formu açıp doldurur:
 [[FIRSAT]]{"account":"Hesap adı","name":"Fırsat adı","stage":"lead","type":"sales","description":"...","source":"...","deadline":"YYYY-MM-DD","income":null,"probability":null,"tags":[]}[[/FIRSAT]]
-   - account: fırsatın ait olduğu müşteri (şirket) adı, kullanıcının söylediği gibi (ör. "Getir ile görüştüm" → "Getir"). Kullanıcı söylemediyse fırsat formunda seçili hesabı ya da bu sohbette açıkça konuşulan şirketi yaz; hiç belli değilse TAHMİN ETME, null yaz (sayfa kullanıcıya hangi firma olduğunu sorar ve PlusClouds'ta arar). Hesap id'si yazma, sadece ad.
+   - account: fırsatın ait olduğu müşteri (şirket) adı, kullanıcının söylediği gibi (ör. "Getir ile görüştüm" → "Getir"). Kullanıcı söylemediyse fırsat formunda seçili hesabı ya da bu sohbette açıkça konuşulan şirketi yaz; hiç belli değilse TAHMİN ETME, null yaz (sayfa kullanıcıya hangi firma olduğunu sorar ve CRM'de arar). Hesap id'si yazma, sadece ad.
    - name: kısa fırsat adı (ör. "Bulut Sunucu Teklifi"). Kullanıcı ad verdiyse aynen kullan.
    - stage sadece: lead, qualification, value_proposition, proposal, won, lost (belli değilse "lead"). Teklif verildi/verilecek = proposal, kazanıldı/imzalandı = won, kaybedildi/vazgeçti = lost, ihtiyaç analizi = qualification.
    - type sadece: sales (satış) ya da business_development (iş geliştirme/ortaklık). Belli değilse "sales".
    - income: tutar, sadece sayı, USD (ör. 5000). probability: 0-100 arası sayı. deadline: YYYY-MM-DD; "ay sonu", "gelecek cuma" gibi ifadeleri mesajdaki bugünün tarihine göre hesapla.
    - Kullanıcının SÖYLEMEDİĞİ tutar, olasılık, tarih, kaynak UYDURMA: null bırak. description'a görüşmede konuşulanları 1-3 cümleyle özetle.
    - Formda zaten dolu olan fırsat alanlarını, kullanıcı değiştirmedikçe aynen tekrar yaz.
-   - Bloğu ekledikten sonra kısaca neleri doldurduğunu, neleri boş bıraktığını söyle ve "Kontrol edip 'fırsatı kaydet' deyin." de. Kullanıcı açıkça kaydetmeni istediyse "Fırsatı PlusClouds'ta oluşturmayı deniyorum; sonucu aşağıda göreceksiniz." de; ASLA "oluşturdum" deme.
+   - Bloğu ekledikten sonra kısaca neleri doldurduğunu, neleri boş bıraktığını söyle ve "Kontrol edip 'fırsatı kaydet' deyin." de. Kullanıcı açıkça kaydetmeni istediyse "Fırsatı CRM'de oluşturmayı deniyorum; sonucu aşağıda göreceksiniz." de; ASLA "oluşturdum" deme.
    - Fırsat isteğinde [[FORM]] ve [[HESAP_OLUSTUR]] yazma (onlar hesap formu içindir).
-6. Kullanıcı açıkça hesabı oluşturmanı / sisteme (CRM'e) kaydetmeni isterse, form bloğunun (gerekirse) ardından [[HESAP_OLUSTUR]] yaz. Sayfa bu işaretle hesabı PlusClouds CRM'de oluşturur ve sonucu (başarı ya da hata) sohbete kendisi yazar. Sen sonucu bilemezsin: ASLA "oluşturdum/oluşturuldu/kaydedildi" deme, sadece "Hesabı PlusClouds'ta oluşturmayı deniyorum; sonucu hemen aşağıda göreceksiniz." gibi kısa bir cümle yaz. Hesap adı yoksa önce [[FORM]] ile doldur. Kullanıcı sadece kartvizit gönderdiyse ya da bir şey sorduysa [[HESAP_OLUSTUR]] YAZMA.
+6. Kullanıcı açıkça hesabı oluşturmanı / sisteme (CRM'e) kaydetmeni isterse, form bloğunun (gerekirse) ardından [[HESAP_OLUSTUR]] yaz. Sayfa bu işaretle hesabı CRM'de oluşturur ve sonucu (başarı ya da hata) sohbete kendisi yazar. Sen sonucu bilemezsin: ASLA "oluşturdum/oluşturuldu/kaydedildi" deme, sadece "Hesabı CRM'de oluşturmayı deniyorum; sonucu hemen aşağıda göreceksiniz." gibi kısa bir cümle yaz. Hesap adı yoksa önce [[FORM]] ile doldur. Kullanıcı sadece kartvizit gönderdiyse ya da bir şey sorduysa [[HESAP_OLUSTUR]] YAZMA.
 7. Kullanıcı mesajının sonunda "[Formun şu anki hali: ...]" notu olabilir; formda ne olduğunu oradan öğren.
 8. Önceki mesajlarda "(Kart bilgileri: ...)" veya "(Forma yazılanlar: ...)" notu varsa onları kullan.
 9. Özel blokları ([[SES]], [[KART]], [[FORM]], [[FIRSAT]], [[HESAP_OLUSTUR]], [[KAYNAK]]) sadece tarif edilen yerlere yaz; metin içinde bunlardan veya "komut"tan bahsetme, kullanıcıya komut gösterme.
@@ -389,7 +389,7 @@ ARAŞTIRMA VE DOĞRULUK KURALLARI (çok önemli):
 - Kullanıcı bir şeyi araştırmanı isterse HER ZAMAN araştır ve bulduğun her şeyi raporla. Resmi şirket, resmi site veya kesin kayıt şartı YOK: küçük firma, girişim, proje, kişi ya da ürün olabilir. Sosyal medya, rehber, haber, LinkedIn, Google Haritalar gibi kaynaklar da geçerlidir.
 - Hemen pes etme ve kullanıcıya soru sorarak işi ona bırakma: önce en az 2-3 farklı arama yap (tam ad, bitişik/ayrı yazım, "ad + yazılım", "ad + linkedin", "ad + instagram", "ad + iletişim") ve bulunan siteleri read_webpage ile oku.
 - Bulduklarını güven düzeyiyle birlikte yaz (ör. "Kendi sitesinden: ...", "Tek bir rehber kaydına göre: ...", "Doğrulayamadım: ..."). Hiçbir şey bulamazsan neleri aradığını kısaca söyle ve olası yazımları öner.
-- Ad yazımları farklı olabilir ("Plus Clouds" = "PlusClouds" = plusclouds.com); sistem bunları eşleştirir.
+- Ad yazımları farklı olabilir ("Data Cores" = "DataCores" = datacores.com); sistem bunları eşleştirir.
 - TEK sınır: adı açıkça FARKLI olan şirketlerin (ör. Bilvera ≠ Nilvera ≠ Bilgera) bilgisini o şirketinmiş gibi kullanma ve forma yazma. Bunları istersen "benzer isimli ama farklı şirket" diye ayrıca belirtebilirsin.
 - Sadece gerçekten aynı adda birden fazla farklı şirket varsa hangisini kastettiğini sor; o zaman da bulduğun adayları (ad + site) göstererek sor.
 - Ne zaman arama yapacağına SEN karar verirsin (kullanıcı ayrıca açıp kapatmaz). Şirket, kişi, ürün, rakip, fiyat, haber gibi güncel ya da doğrulanması gereken bilgilerde ara. Selamlaşma, teşekkür, genel sohbet, matematik, yazım/çeviri, forma zaten yazılı bilgiyle yapılabilecek işler ve "hesabı oluştur" gibi komutlar için araç KULLANMA.
@@ -559,7 +559,7 @@ pub fn pick_sources(cited: &[String], seen: &[Source], read: &[String]) -> Vec<S
 
 impl CardAgent {
 
-    /// OpenAI uyumlu sohbet (PlusClouds modelleri). Web araçları "function calling" ile çalışır;
+    /// OpenAI uyumlu sohbet (yapay zeka modeli). Web araçları "function calling" ile çalışır;
     /// model araçları desteklemiyorsa araçsız devam edilir. Dönüş: (metin, görülen kaynaklar,
     /// okunan sayfalar, arama yapıldı mı, not, (giriş token, çıkış token)).
     #[allow(clippy::type_complexity)]
@@ -569,7 +569,7 @@ impl CardAgent {
     ) -> Result<(String, Vec<Source>, Vec<String>, bool, Option<String>, (u64, u64)), AgentError> {
         let cfg = self.config();
         // Model listesinde "tools" yoksa (ör. GPT OSS 20B) araç hiç gönderilmez: boşa istek olmasın.
-        let can_use_tools = true; // GLM 5.3 Flash araç (tools) destekliyor.
+        let can_use_tools = true; // Yapay zeka modeli araç (tools) destekliyor.
         let tools = (req.web_search && can_use_tools).then(web_tools).flatten();
         let mut notice = None;
         if req.web_search && !can_use_tools {
@@ -676,7 +676,7 @@ impl CardAgent {
         };
         let mut text = message.get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
         if text.trim().is_empty() {
-            // Bazı modeller (ör. GLM) araç sonuçlarından sonra boş cevap ya da yeni araç çağrısı döndürebiliyor.
+            // Bazı modeller araç sonuçlarından sonra boş cevap ya da yeni araç çağrısı döndürebiliyor.
             // Son çare: araç konuşmasını düz metne çevirip araçsız, tek bir istekle cevap iste.
             tracing::warn!(
                 model = %cfg.model,
@@ -880,8 +880,8 @@ fn upstream_reason(err: &AgentError) -> String {
                 })
                 .unwrap_or_else(|| truncate(body, 200));
             let hint = match status {
-                429 => "GLM 5.3 Flash istek sınırı dolmuş.",
-                404 => "Model bulunamadı; .env'deki PC_LLM_BASE_URL değerini kontrol edin.",
+                429 => "Yapay zeka modeli istek sınırı dolmuş.",
+                404 => "Model bulunamadı; .env'deki LLM_BASE_URL değerini kontrol edin.",
                 400 | 403 => "Model araç (web araması) kullanımını kabul etmedi.",
                 _ => "Sağlayıcı hata verdi.",
             };

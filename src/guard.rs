@@ -2,11 +2,11 @@
 //!
 //! 1. **Host kontrolü (DNS rebinding):** Sadece `localhost`, IP adresleri, `*.local` ve `.env`'deki
 //!    `ALLOWED_HOSTS` ile gelen isteklere cevap verilir. Böylece kötü niyetli bir web sitesi kendi alan adını
-//!    127.0.0.1'e çözdürerek bu sunucuyu (ve PlusClouds anahtarını) kullanamaz.
+//!    127.0.0.1'e çözdürerek bu sunucuyu (ve CRM anahtarını) kullanamaz.
 //! 2. **Origin kontrolü (CSRF):** Tarayıcıdan gelen POST istekleri sadece bu sayfanın kendisinden gelebilir.
 //!    Başka bir sitedeki gizli form, `/chat` veya `/api/crm/create` çağıramaz.
 //! 3. **Hız sınırı:** Aynı IP'den dakikada en fazla `RATE_LIMIT_PER_MIN` POST (varsayılan 120). Ücretsiz
-//!    Gemini kotasını ve PlusClouds'u yanlışlıkla/kasıtlı aşırı yüke karşı korur.
+//!    Yapay zeka kotasını ve CRM'i yanlışlıkla/kasıtlı aşırı yüke karşı korur.
 //! 4. **Güvenlik başlıkları:** nosniff, çerçeveye gömmeyi engelleme, referrer gizleme.
 
 use std::{

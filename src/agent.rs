@@ -499,7 +499,7 @@ pub(crate) fn truncate(s: &str, max_chars: usize) -> String {
 
 /// Model metnini `BusinessCard`'a çevirir. Kurallara rağmen kod bloğu veya
 /// ek metin dönerse, ilk `{` ile son `}` arasını almayı dener.
-/// Bazı modeller (ör. GLM) cevabın başına `<think>…</think>` düşünce bölümü ekleyebilir; onu atar.
+/// Bazı modeller cevabın başına `<think>…</think>` düşünce bölümü ekleyebilir; onu atar.
 pub fn strip_think(raw: &str) -> &str {
     match raw.rfind("</think>") {
         Some(i) => &raw[i + "</think>".len()..],

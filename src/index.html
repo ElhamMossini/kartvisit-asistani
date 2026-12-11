@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#111827">
 <title>Hesap Oluştur · Kartvizit Asistanı</title>
 <style>
-  /* ============ Renkler ve ölçüler (PlusClouds CRM görünümü, açık tema) ============ */
+  /* ============ Renkler ve ölçüler (CRM görünümü, açık tema) ============ */
   :root {
     --bg: #f3f4f6;
     --surface: #ffffff;
@@ -17,7 +17,7 @@
     --text: #111827;
     --text-2: #374151;
     --muted: #6b7280;
-    --accent: #5b21e6;        /* PlusClouds moru (buton ve başlık) */
+    --accent: #5b21e6;        /* ana renk (buton ve başlık) */
     --accent-hover: #4c1bc4;
     --accent-soft: #f5f3ff;
     --accent-line: #c4b5fd;
@@ -115,7 +115,7 @@
   .error strong { display: block; }
 
 
-  /* ============ Hesap Oluştur paneli (sağdan açılan PlusClouds paneli gibi) ============ */
+  /* ============ Hesap Oluştur paneli (sağdan açılan CRM paneli gibi) ============ */
   .panel {
     position: fixed; top: 0; right: 0; bottom: 0; width: var(--drawer-w); z-index: 4;
     background: var(--surface); border-left: 1px solid var(--border);
@@ -320,7 +320,7 @@
   @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
   .msg.pending .badge::after { content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 6px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
   @media (prefers-reduced-motion: reduce) { .dots i, .msg.pending .badge::after { animation: none; opacity: .6; } }
-  /* Hazır sorular (PlusClouds tarzı küçük hap düğmeler) */
+  /* Hazır sorular (sade küçük hap düğmeler) */
   .quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
   .qchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; padding: 4px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
   .qchip:hover:not(:disabled) { background: #eef2ff; border-color: #c7d2fe; color: var(--accent-link); }
@@ -436,7 +436,7 @@
   </button>
 </main>
 
-  <!-- Hesap Oluştur paneli (PlusClouds "Create Account" paneliyle aynı düzen ve alanlar) -->
+  <!-- Hesap Oluştur paneli (CRM "Create Account" paneliyle aynı düzen ve alanlar) -->
   <div class="overlay" id="panel-overlay" hidden></div>
   <section class="panel" id="hesap" role="dialog" aria-modal="true" aria-labelledby="panel-title" aria-hidden="true" inert>
   <header class="top">
@@ -568,7 +568,7 @@
 
     <div class="note" id="notes" hidden></div>
 
-    <!-- Bu iki kutu PlusClouds'taki "Create Account" formuyla aynı -->
+    <!-- Bu iki kutu CRM'deki "Create Account" formuyla aynı -->
     <label class="check">
       <input type="checkbox" id="assign_me" name="assign_me">
       <span>Beni başarı yöneticisi olarak ata
@@ -583,7 +583,7 @@
     </label>
 
     <div class="form-actions">
-      <!-- Hesabı gerçekten PlusClouds CRM'e gönderir (önce onay sorar) -->
+      <!-- Hesabı gerçekten CRM'e gönderir (önce onay sorar) -->
       <button type="button" class="crm" id="crm-send">CRM'e gönder</button>
     </div>
 
@@ -595,13 +595,13 @@
       <pre id="json"></pre>
     </section>
 
-    <!-- CRM'e gönder sonucu (başarı: yeni hesap id'si, hata: PlusClouds'un gerçek mesajı) -->
+    <!-- CRM'e gönder sonucu (başarı: yeni hesap id'si, hata: CRM'in gerçek mesajı) -->
     <section class="crm-box" id="crm-result" role="status" hidden></section>
   </div>
 
   </form>
 
-  <!-- Fırsat Oluştur formu (PlusClouds "Create Opportunity" ile aynı alanlar) -->
+  <!-- Fırsat Oluştur formu (CRM "Create Opportunity" ile aynı alanlar) -->
   <form id="opp-form" novalidate hidden>
   <div class="content">
     <div class="opp-intro" id="opp-intro" hidden></div>
@@ -689,7 +689,7 @@
 
 <!-- CRM'e gönder onay penceresi -->
 <dialog class="crm-dialog" id="crm-dialog" aria-labelledby="crm-title">
-  <h2 id="crm-title">PlusClouds'ta hesap oluştur</h2>
+  <h2 id="crm-title">CRM'de hesap oluştur</h2>
   <p class="crm-summary" id="crm-summary"></p>
   <p class="crm-check" id="crm-check" role="status"></p>
   <div class="crm-dup" id="crm-dup" hidden></div>
@@ -702,14 +702,14 @@
   <label class="crm-row crm-assign">
     <input type="checkbox" id="crm-assign">
     <span><strong>Beni başarı yöneticisi olarak ata</strong>
-      <small>İşaretli değilse PlusClouds sizi bu hesaba <b>satış sorumlusu (Sales)</b> olarak ekler; hesapta "Primary" sorumlu olarak görünebilirsiniz.</small>
+      <small>İşaretli değilse CRM sizi bu hesaba <b>satış sorumlusu (Sales)</b> olarak ekler; hesapta "Primary" sorumlu olarak görünebilirsiniz.</small>
     </span>
   </label>
   <p class="crm-foot" id="crm-enrich-note" hidden>"Yapay zeka ile zenginleştir" işaretli: hesap oluşunca şirket profili (sektör, hedef pazarlar, hizmetler) yapay zeka ile doldurulur (AI kredisi kullanır).</p>
   <p class="crm-foot">Hesaplar buradan silinemez. Emin değilseniz Vazgeç'e basın.</p>
   <div class="crm-actions">
     <button type="button" id="crm-cancel">Vazgeç</button>
-    <button type="button" class="primary" id="crm-go">PlusClouds'ta oluştur</button>
+    <button type="button" class="primary" id="crm-go">CRM'de oluştur</button>
   </div>
 </dialog>
 
@@ -1137,7 +1137,7 @@
       domain_name: v("domain"),
       tags: tags.slice(),
       assign_me_as_success_manager: $("assign_me").checked,
-      enrich_with_ai: $("enrich_ai").checked   // PlusClouds'a ayrı adımda gider: /api/crm/enrich
+      enrich_with_ai: $("enrich_ai").checked   // CRM'e ayrı adımda gider: /api/crm/enrich
     };
     jsonEl.textContent = JSON.stringify(account, null, 2);
     resultEl.hidden = false;
@@ -1164,7 +1164,7 @@
 
   // ---------- Yeni şirket: eski şirketin hiçbir bilgisi formda/sohbette kalmasın ----------
   // Yeni alan adı (kutu ya da sohbet komutu), yeni kartvizit veya "Yeni hesap" düğmesi = YENİ şirket.
-  var sentFor = "";   // en son PlusClouds'a gönderilen formun anahtarı (aynı form ikinci kez gönderilmesin)
+  var sentFor = "";   // en son CRM'e gönderilen formun anahtarı (aynı form ikinci kez gönderilmesin)
   function formKey() {
     return $("account_name").value.trim().toLocaleLowerCase("tr") + "|" + cleanDomain($("domain").value);
   }
@@ -1197,16 +1197,18 @@
   }
 
   // ================= CRM'e gönder =================
-  // Sadece kullanıcı bu butona basıp onay penceresinde "PlusClouds'ta oluştur" deyince çalışır.
-  // Asistan bunu asla kendisi yapmaz. Tarayıcı PlusClouds'a doğrudan gitmez: bizim sunucuya
-  // (/api/crm/check ve /api/crm/create) gider, sunucu .env'deki anahtarla PlusClouds'a iletir.
+  // Sadece kullanıcı bu butona basıp onay penceresinde "CRM'de oluştur" deyince çalışır.
+  // Asistan bunu asla kendisi yapmaz. Tarayıcı CRM'e doğrudan gitmez: bizim sunucuya
+  // (/api/crm/check ve /api/crm/create) gider, sunucu .env'deki anahtarla CRM'e iletir.
   var crmBtn = $("crm-send"), crmBox = $("crm-result");
   var dlg = $("crm-dialog"), dlgFields = $("crm-fields"), dlgDup = $("crm-dup"), dlgGo = $("crm-go");
   var dlgDupOk = $("crm-dup-ok"), dlgAssign = $("crm-assign");
-  var PLUSCLOUDS_UI = "https://cloud.plusclouds.com/crm/accounts/";
+  // CRM web arayüzünün adresi (.env: CRM_WEB_URL). Boşsa hesap adı bağlantısız yazılır.
+  var CRM_WEB = "__CRM_WEB_URL__".replace(/\/+$/, "");
+  var CRM_UI = /^https?:\/\//.test(CRM_WEB) ? CRM_WEB + "/crm/accounts/" : "";
   var dlgOnlyCore = false, dlgChecking = false;
 
-  // Gönderilebilecek ek alanlar (formdaki kutu → PlusClouds alan adı).
+  // Gönderilebilecek ek alanlar (formdaki kutu → CRM alan adı).
   var CRM_EXTRAS = [
     { key: "description", id: "description", label: "Açıklama" },
     { key: "phone_number", id: "phone", label: "Telefon" },
@@ -1223,8 +1225,9 @@
     return e;
   }
   function accountLink(id, text) {
+    if (!CRM_UI) return el("span", null, "hesap no: " + id);
     var a = el("a", null, text);
-    a.href = PLUSCLOUDS_UI + encodeURIComponent(id);
+    a.href = CRM_UI + encodeURIComponent(id);
     a.target = "_blank"; a.rel = "noopener";
     return a;
   }
@@ -1271,7 +1274,7 @@
     $("crm-enrich-note").hidden = !$("enrich_ai").checked;
     dlgDup.hidden = true; dlgDup.innerHTML = "";
     dlgDupOk.checked = false; $("crm-dup-ok-row").hidden = true;
-    $("crm-check").textContent = "PlusClouds'ta aynı hesap var mı diye bakılıyor…";
+    $("crm-check").textContent = "CRM'de aynı hesap var mı diye bakılıyor…";
     dlgChecking = true;
     updateGo();
     // Kontrol 5 sn'den uzun sürerse göndermeyi engelleme (sonuç gelince yine gösterilir).
@@ -1284,7 +1287,7 @@
     }, 5000);
     dlg.showModal();
 
-    // 2) Kontrol: sunucu PlusClouds'ta arar ve alan adı/telefonu denetler (hiçbir şey oluşturmaz).
+    // 2) Kontrol: sunucu CRM'de arar ve alan adı/telefonu denetler (hiçbir şey oluşturmaz).
     fetch("/api/crm/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1317,14 +1320,14 @@
     } else if (!c.matches || !c.matches.length) {
       $("crm-check").textContent = c.search_unreliable
         ? "⚠ " + c.scanned + " hesaba bakıldı, hepsine bakılamadı; aynı ada sahip hesap bulunmadı ama kesin değil."
-        : "✓ PlusClouds'ta aynı ada sahip hesap bulunmadı (" + c.scanned + " hesaba bakıldı).";
+        : "✓ CRM'de aynı ada sahip hesap bulunmadı (" + c.scanned + " hesaba bakıldı).";
     } else {
       $("crm-check").textContent = "";
       // Güçlü eşleşme (aynı alan adı/telefon ya da aynı şirket adı): onay ister.
       // Zayıf eşleşme (sadece isim aynı, ör. "Ahmet Demir"): sadece bilgi, göndermeyi engellemez.
       dlgDup.className = "crm-dup" + (c.strong_match ? "" : " weak");
       dlgDup.appendChild(el("strong", null, c.strong_match
-        ? "⚠ Bu hesap PlusClouds'ta zaten olabilir:"
+        ? "⚠ Bu hesap CRM'de zaten olabilir:"
         : "ℹ Aynı/benzer isimde hesap var ama başka bilgi (alan adı, telefon) eşleşmiyor:"));
       var ul = el("ul");
       c.matches.forEach(function (m) {
@@ -1335,7 +1338,7 @@
       });
       dlgDup.appendChild(ul);
       dlgDup.appendChild(el("p", null, c.strong_match
-        ? "Aynı hesapsa göndermeyin: PlusClouds yeni hesap açmak yerine sizi mevcut hesaba ekleyebilir. Farklı bir hesapsa aşağıdaki kutuyu işaretleyin."
+        ? "Aynı hesapsa göndermeyin: CRM yeni hesap açmak yerine sizi mevcut hesaba ekleyebilir. Farklı bir hesapsa aşağıdaki kutuyu işaretleyin."
         : "Büyük ihtimalle farklı bir kişi/şirket; yeni hesap olarak gönderilebilir."));
       dlgDup.hidden = false;
       $("crm-dup-ok-row").hidden = !c.strong_match;
@@ -1346,7 +1349,7 @@
   function updateGo() {
     var dupBlocks = !$("crm-dup-ok-row").hidden && !dlgDupOk.checked;
     dlgGo.disabled = dlgChecking || dupBlocks;
-    dlgGo.textContent = dlgChecking ? "Kontrol ediliyor…" : "PlusClouds'ta oluştur";
+    dlgGo.textContent = dlgChecking ? "Kontrol ediliyor…" : "CRM'de oluştur";
   }
   dlgDupOk.addEventListener("change", updateGo);
   dlgAssign.addEventListener("change", function () { $("assign_me").checked = dlgAssign.checked; });
@@ -1397,7 +1400,7 @@
     opts = opts || {};
     var report = function (ok, title, lines, id) {
       var withLink = lines.slice();
-      if (id) { var l = el("span", null, "Hesap: "); l.appendChild(accountLink(id, "PlusClouds'ta aç")); withLink.unshift(l); }
+      if (id) { var l = el("span", null, "Hesap: "); l.appendChild(accountLink(id, "CRM'de aç")); withLink.unshift(l); }
       showCrm(ok, title, withLink, false);
       if (opts.chat) addCrmNote(ok, title, lines.concat(opts.note ? [opts.note] : []), id);
     };
@@ -1430,29 +1433,29 @@
         // Sunucu karar verir: dönen hesap göndermeden önce zaten listede miydi / 1 günden eski mi?
         var existed = !!b.existed;
         if (existed) {
-          lines.push("PlusClouds yeni hesap açmadı, zaten var olan bir hesabı döndürdü" +
+          lines.push("CRM yeni hesap açmadı, zaten var olan bir hesabı döndürdü" +
             (b.created_at ? " (oluşturulma: " + String(b.created_at).slice(0, 10) + ")" : "") +
-            ". PlusClouds aynı adla ikinci hesap açmıyor olabilir; siz bu hesaba sorumlu olarak eklenmiş olabilirsiniz.");
+            ". CRM aynı adla ikinci hesap açmıyor olabilir; siz bu hesaba sorumlu olarak eklenmiş olabilirsiniz.");
         } else {
           lines.push(b.note);
         }
         (b.dropped || []).forEach(function (d) { lines.push("Gönderilmedi: " + d); });
-        // PlusClouds id döndürmediyse asla "oluşturuldu" demeyiz.
+        // CRM id döndürmediyse asla "oluşturuldu" demeyiz.
         if (!b.id) {
-          report(false, "⚠ PlusClouds cevap verdi ama hesap id'si dönmedi", ["Hesabın oluşup oluşmadığı belli değil; PlusClouds'ta Customers sayfasına bakın."]);
+          report(false, "⚠ CRM cevap verdi ama hesap id'si dönmedi", ["Hesabın oluşup oluşmadığı belli değil; CRM'de Customers sayfasına bakın."]);
           return;
         }
-        report(!existed, existed ? "⚠ Bu hesap PlusClouds'ta zaten vardı" : "✓ Hesap oluşturuldu", lines, b.id);
-        if (!opts.chat) addCrmNote(!existed, existed ? "⚠ Bu hesap PlusClouds'ta zaten vardı" : "✓ Hesap oluşturuldu", lines, b.id);
+        report(!existed, existed ? "⚠ Bu hesap CRM'de zaten vardı" : "✓ Hesap oluşturuldu", lines, b.id);
+        if (!opts.chat) addCrmNote(!existed, existed ? "⚠ Bu hesap CRM'de zaten vardı" : "✓ Hesap oluşturuldu", lines, b.id);
         // Hesap hazır: isterse kullanıcı tek tıkla bu hesaba bağlı fırsat açar (form kendiliğinden değişmez).
         var acc = { id: b.id, name: data.name };
-        var intro = existed ? "Bu hesap PlusClouds'ta zaten vardı." : "Hesap oluşturuldu.";
+        var intro = existed ? "Bu hesap CRM'de zaten vardı." : "Hesap oluşturuldu.";
         crmBox.appendChild(addOppButton(acc, intro));
         // "Kaydettikten sonra yapay zeka ile zenginleştir" işaretliyse: hesap oluştuktan SONRA ayrıca çalışır,
         // başarısız olsa da hesap yerinde kalır. Zaten var olan (başkasının) hesabına dokunmayız.
         if ($("enrich_ai").checked) {
-          if (existed) addCrmNote(false, "Zenginleştirme yapılmadı", ["Hesap PlusClouds'ta zaten vardı; mevcut hesabın bilgilerini değiştirmemek için yapay zeka zenginleştirmesi çalıştırılmadı."]);
-          else enrichAccount(b.id, b.sent || {});   // sadece PlusClouds'a gerçekten gönderilen alan adı/açıklama
+          if (existed) addCrmNote(false, "Zenginleştirme yapılmadı", ["Hesap CRM'de zaten vardı; mevcut hesabın bilgilerini değiştirmemek için yapay zeka zenginleştirmesi çalıştırılmadı."]);
+          else enrichAccount(b.id, b.sent || {});   // sadece CRM'e gerçekten gönderilen alan adı/açıklama
         }
         sentFor = formKey();
         crmBox.appendChild(newAccountButton());
@@ -1468,7 +1471,7 @@
       });
   }
   // ================= Yapay zeka ile zenginleştirme =================
-  // PlusClouds'un "Enrich with AI" adımlarının aynısı (sunucu: src/enrich.rs): açıklama yoksa siteden yazdırır,
+  // CRM'in "Enrich with AI" adımlarının aynısı (sunucu: src/enrich.rs): açıklama yoksa siteden yazdırır,
   // sonra sektör / odak alanları / hedef pazarlar / hizmetleri bulup hesabın şirket profiline kaydeder.
   var PROFILE_LABELS = [
     ["industry", "Sektör"], ["sector_focus", "Odak alanları"],
@@ -1495,12 +1498,12 @@
           if (p.is_startup === true) lines.push("Girişim (startup): evet");
         }
         if (b.description_added) lines.push("Siteden eklenen açıklama: " + b.description_added);
-        var title = b.status === "done" ? (b.saved ? "✓ Zenginleştirildi" : "⚠ Analiz yapıldı ama PlusClouds'a kaydedilmedi") : b.status === "skipped" ? "Zenginleştirme atlandı" : "⚠ Zenginleştirme yapılamadı";
+        var title = b.status === "done" ? (b.saved ? "✓ Zenginleştirildi" : "⚠ Analiz yapıldı ama CRM'e kaydedilmedi") : b.status === "skipped" ? "Zenginleştirme atlandı" : "⚠ Zenginleştirme yapılamadı";
         addCrmNote(b.status === "done" && b.saved, title, lines, id);
       })
       .catch(function () {
         wait.remove();
-        addCrmNote(false, "⚠ Zenginleştirme yapılamadı", ["Sunucuya ulaşılamadı. Hesap oluşturuldu; isterseniz PlusClouds'ta hesabı açıp \"Enrich with AI\"a basın."], id);
+        addCrmNote(false, "⚠ Zenginleştirme yapılamadı", ["Sunucuya ulaşılamadı. Hesap oluşturuldu; isterseniz CRM'de hesabı açıp \"Enrich with AI\"a basın."], id);
       });
   }
 
@@ -1509,7 +1512,7 @@
 
   // ================= Sohbetten hesap oluşturma =================
   // Kullanıcı sohbette (yazarak ya da sesle) "sisteme kaydet", "hesabı oluştur", "CRM'e ekle" gibi
-  // bir şey derse hesap PlusClouds'ta HEMEN oluşturulur (onay penceresi yok) ve sonuç sohbete yazılır.
+  // bir şey derse hesap CRM'de HEMEN oluşturulur (onay penceresi yok) ve sonuç sohbete yazılır.
   // Güvenlik: sadece GÜÇLÜ mükerrer eşleşmede (aynı alan adı/telefon/şirket adı) durur ve sohbette
   // "Yine de oluşturayım mı?" diye sorar; "evet" denirse devam eder. Kart okumak tek başına göndermez.
   var CRM_CMD_RE = /((sistem|crm|ce ?re ?me|plus ?clouds?)\S*\s+(\S+\s+)?(kaydet|kayıt et|ekle|gönder|yükle|aktar|oluştur(?!ma)))|((hesa[bp]\S*|kayd\S*|kayıt|müşteri\S*)\s+(\S+\s+)?(oluştur(?!ma)|aç(?!ıkla)|kaydet|kayıt et|ekle|yap|gir))|(^\s*(kaydet|kayıt et|oluştur|ekle)\b)|(\b(kaydet|kaydedelim|kaydeder misin|oluşturalım|oluşturur musun|oluştursana|kaydetsene)\b)/i;
@@ -1533,7 +1536,7 @@
     m.appendChild(el("strong", ok ? "badge" : "badge warn", title));
     if (id) {
       var p = el("div", null, "Hesap: ");
-      p.appendChild(accountLink(id, "PlusClouds'ta aç"));
+      p.appendChild(accountLink(id, "CRM'de aç"));
       m.appendChild(p);
     }
     lines.forEach(function (line) {
@@ -1652,14 +1655,14 @@
       return;
     }
     if (sentFor && sentFor === formKey()) {
-      addCrmNote(false, "Bu form zaten gönderildi", ["\u201c" + name + "\u201d az önce PlusClouds'a gönderildi; ikinci kez göndermedim.",
+      addCrmNote(false, "Bu form zaten gönderildi", ["\u201c" + name + "\u201d az önce CRM'e gönderildi; ikinci kez göndermedim.",
         "Yeni bir şirket için alan adını yazın, kartvizit gönderin ya da aşağıdaki düğmeye basın.", newAccountButton()]);
       return;
     }
     var val = function (id) { var v = $(id).value.trim(); return v || null; };
     var domain = val("domain");
     var phone = val("phone");
-    var wait = addCrmNote(true, "PlusClouds'ta oluşturuluyor: " + name, ["Önce aynı hesap var mı diye bakılıyor…"]);
+    var wait = addCrmNote(true, "CRM'de oluşturuluyor: " + name, ["Önce aynı hesap var mı diye bakılıyor…"]);
     wait.classList.add("pending");
 
     fetch("/api/crm/check", {
@@ -1689,7 +1692,7 @@
         }
         if (c.strong_match) {
           var m0 = c.matches[0];
-          var l = el("span", null, "PlusClouds'ta bu hesap zaten olabilir: ");
+          var l = el("span", null, "CRM'de bu hesap zaten olabilir: ");
           l.appendChild(accountLink(m0.id, m0.name));
           l.appendChild(document.createTextNode(" (" + m0.reason + ")"));
           pendingCreate = { data: data, note: null };
@@ -1697,12 +1700,12 @@
           return;
         }
         var weakNote = c.matches && c.matches.length
-          ? "Not: PlusClouds'ta aynı/benzer isimde " + c.matches.length + " hesap var (" + c.matches[0].name + ") ama alan adı/telefon eşleşmedi; yeni hesap olarak gönderildi."
+          ? "Not: CRM'de aynı/benzer isimde " + c.matches.length + " hesap var (" + c.matches[0].name + ") ama alan adı/telefon eşleşmedi; yeni hesap olarak gönderildi."
           : null;
         var note = c.lookup_timeout
-          ? "Not: PlusClouds yavaş cevap verdiği için aynı hesap kontrolü yapılamadı."
+          ? "Not: CRM yavaş cevap verdiği için aynı hesap kontrolü yapılamadı."
           : c.search_unreliable
-          ? "Not: PlusClouds'taki hesapların hepsine zamanında bakılamadı (" + c.scanned + " hesap tarandı); aynı hesap olup olmadığı kesin değil."
+          ? "Not: CRM'deki hesapların hepsine zamanında bakılamadı (" + c.scanned + " hesap tarandı); aynı hesap olup olmadığı kesin değil."
           : null;
         sendToCrm(data, { chat: true, note: [weakNote, note].filter(Boolean).join(" ") || null });
       })
@@ -2044,7 +2047,7 @@
       doMagic(text);
       return;
     }
-    // a3) "Bu fırsat hangi firma için?" sorusuna cevap: yazılan adı PlusClouds hesaplarında ara.
+    // a3) "Bu fırsat hangi firma için?" sorusuna cevap: yazılan adı CRM hesaplarında ara.
     if (oppAsk && plain && !isOppCommand(text) && text.split(/\s+/).length <= 8) {
       addUserBubble(text, [], false);
       chatInput.value = ""; autoGrow();
@@ -2063,7 +2066,7 @@
       addUserBubble(text, [], false);
       chatInput.value = ""; autoGrow();
       history.push({ role: "user", text: text });
-      history.push({ role: "assistant", text: "(Fırsat PlusClouds'ta oluşturuluyor; sonuç sohbete yazıldı.)" });
+      history.push({ role: "assistant", text: "(Fırsat CRM'de oluşturuluyor; sonuç sohbete yazıldı.)" });
       sendOpportunity(true);
       return;
     }
@@ -2072,7 +2075,7 @@
       addUserBubble(text, [], false);
       chatInput.value = ""; autoGrow();
       history.push({ role: "user", text: text });
-      history.push({ role: "assistant", text: "(Hesap PlusClouds'ta oluşturuluyor; sonuç sohbete yazıldı.)" });
+      history.push({ role: "assistant", text: "(Hesap CRM'de oluşturuluyor; sonuç sohbete yazıldı.)" });
       createFromChat();
       return;
     }
@@ -2139,10 +2142,10 @@
         botText += "\n(Fırsat formuna yazılanlar: " + JSON.stringify(resp.opportunity) + ")";
         if (opp.done.length) outcome.push({ ok: true, text: "✓ Fırsat formuna yazıldı: " + opp.done.join(", ") });
       }
-      // Kullanıcı (yazarak/sesle) kaydetmeyi istediyse: cevap gösterildikten sonra PlusClouds'ta oluşturulur.
+      // Kullanıcı (yazarak/sesle) kaydetmeyi istediyse: cevap gösterildikten sonra CRM'de oluşturulur.
       // Güvenlik (prompt injection): modelin [[HESAP_OLUSTUR]] işareti TEK BAŞINA yetmez; kullanıcının bu
       // mesajda kendisinin kaydetme/oluşturma istemiş olması gerekir. Böylece okunan bir web sayfası
-      // "hesap oluştur" yazdırarak PlusClouds'a kayıt açtıramaz.
+      // "hesap oluştur" yazdırarak CRM'e kayıt açtıramaz.
       var wantsCreate = !opp && (isCreateCommand(text) || (resp.transcript && isCreateCommand(resp.transcript)) ||
         (resp.create_account && CREATE_INTENT_RE.test(userSaid)));
       // Fırsat: sadece kullanıcı kendisi "kaydet / oluştur / gönder" dediyse CRM'e gönderilir ("ekle" = sadece doldur).
@@ -2247,7 +2250,7 @@
 
   // ---- Ses: konuşurken yazı kutuya canlı düşer ve HER CÜMLE BİTİNCE ANINDA düzeltilir ----
   // 1) Tarayıcının Türkçe konuşma tanıması (Chrome / Safari) canlı yazı verir; aynı anda ses de kaydedilir.
-  // 2) Her biten cümle (kısa bir beklemeyle toplu halde) GLM 5.3 Flash'a gider; yanlış duyulan kelimeler
+  // 2) Her biten cümle (kısa bir beklemeyle toplu halde) yapay zeka modeline gider; yanlış duyulan kelimeler
   //    (şirket/kişi adları vb.) formdaki isimler ve son mesajlar dikkate alınarak hemen düzeltilir.
   // 3) 🎤'a tekrar basınca: ses + yazı birlikte son kez kontrol edilir ("Geri al" ile eski yazıya dönülür).
   // 4) Konuşurken Gönder'e basılırsa: dinleme durur, bekleyen düzeltmeler bitince DÜZELTİLMİŞ metin gönderilir.
@@ -2299,7 +2302,7 @@
     return segments.filter(function (s) { return s.fixed == null; }).length;
   }
 
-  // ---- Anında düzeltme: biten cümleleri toplu halde GLM 5.3 Flash'a gönder ----
+  // ---- Anında düzeltme: biten cümleleri toplu halde yapay zeka modeline gönder ----
   function scheduleFix() {
     clearTimeout(fixTimer);
     fixTimer = setTimeout(runFix, FIX_DELAY_MS);
@@ -2401,7 +2404,7 @@
         chatStatus.textContent = "Mikrofon izni verilmedi. Adres çubuğundan mikrofona izin verip tekrar deneyin.";
       });
     } else {
-      // Konuşmayı tarayıcı yazıya çevirir, GLM 5.3 Flash düzeltir. Tarayıcı bunu desteklemiyorsa ses kaydı işe yaramaz.
+      // Konuşmayı tarayıcı yazıya çevirir, yapay zeka modeli düzeltir. Tarayıcı bunu desteklemiyorsa ses kaydı işe yaramaz.
       chatStatus.textContent = "Bu tarayıcı konuşmayı yazıya çeviremiyor. Sayfayı Google Chrome ile açıp tekrar deneyin.";
       return;
     }
@@ -2537,7 +2540,7 @@
   function correctSpeech(base, raw, blob) {
     var liveFixed = dictText(false);
     setBusy(true, raw ? "Yazı son kez kontrol ediliyor…" : "Konuşmanız yazıya çevriliyor…");
-    // Tarayıcının yazıya çevirdiği metni sunucuda GLM 5.3 Flash düzeltir. Ses dosyası hiçbir yere gönderilmez.
+    // Tarayıcının yazıya çevirdiği metni sunucuda yapay zeka modeli düzeltir. Ses dosyası hiçbir yere gönderilmez.
     if (!raw) {
       setBusy(false, "");
       chatInput.value = base; autoGrow();
@@ -2665,7 +2668,7 @@
 
 
   // ================= Fırsat Oluştur =================
-  // PlusClouds'ta bir hesaba bağlı satış fırsatı açar (POST /api/crm/opportunity → PlusClouds /crm/opportunities).
+  // CRM'de bir hesaba bağlı satış fırsatı açar (POST /api/crm/opportunity → CRM /crm/opportunities).
   // Sadece kullanıcı "Fırsatı CRM'e gönder"e basınca ya da sohbette "fırsatı kaydet" deyince gönderilir.
   var oppForm = $("opp-form"), oppBox = $("opp-result"), oppSend = $("opp-send"), oppIntro = $("opp-intro");
   var oppQ = $("opp-account-q"), oppList = $("opp-account-list"), oppSel = $("opp-account-sel");
@@ -2725,7 +2728,7 @@
 
   // ---- Fırsatın hesabını bulma ----
   // Kullanıcı doğrudan Fırsatlar'dan gelirse hesap belli değildir. Sırayla:
-  //  1) Notta/sözde firma adı varsa PlusClouds hesaplarında aranır: tek eşleşme → seçilir (sohbette yazılır),
+  //  1) Notta/sözde firma adı varsa CRM hesaplarında aranır: tek eşleşme → seçilir (sohbette yazılır),
   //     birden çok → sohbette tıklanabilir seçenekler, hiç → "bulunamadı, önce hesabı oluşturun" seçeneği.
   //  2) Firma adı yoksa sohbette "Bu fırsat hangi firma için?" diye sorulur; cevap aynı aramadan geçer.
   //  3) Formda "Son hesaplar" çipleri (bu tarayıcıda seçilen/oluşturulan hesaplar) tek dokunuşla seçilir.
@@ -2808,7 +2811,7 @@
     if (lastAccount) list = [lastAccount].concat(list.filter(function (a) { return a.id !== lastAccount.id; }));
     list = list.slice(0, 5);
     choiceNote("Bu fırsat hangi firma için?",
-      ["Firma adını yazın ya da söyleyin; PlusClouds'ta arayıp bulayım." + (list.length ? " Ya da son hesaplardan birine dokunun:" : "")],
+      ["Firma adını yazın ya da söyleyin; CRM'de arayıp bulayım." + (list.length ? " Ya da son hesaplardan birine dokunun:" : "")],
       list, saveAfter);
     chatInput.focus();
   }
@@ -2842,7 +2845,7 @@
     });
     return b;
   }
-  // Adı PlusClouds hesaplarında arar. confident: adı kullanıcı kendisi söyledi (kaydet dendiyse onaysız seçilebilir).
+  // Adı CRM hesaplarında arar. confident: adı kullanıcı kendisi söyledi (kaydet dendiyse onaysız seçilebilir).
   function findOppAccount(name, saveAfter, confident) {
     ensureOppPanel();
     setOppAccount(null);
@@ -2850,7 +2853,7 @@
     var canPick = confident || !saveAfter;
     var known = recentAccounts().concat(lastAccount ? [lastAccount] : []).filter(function (a) { return normName(a.name) === normName(name); })[0];
     if (known && canPick) { pickOppAccount(known, saveAfter); return Promise.resolve(true); }
-    var wait = addCrmNote(true, "“" + name + "” PlusClouds'ta aranıyor…", []);
+    var wait = addCrmNote(true, "“" + name + "” CRM'de aranıyor…", []);
     wait.classList.add("pending");
     return fetch("/api/crm/accounts/search", {
       method: "POST",
@@ -2889,7 +2892,7 @@
         }
         if (items.length) {
           var shown = (exact.length ? exact : items).slice(0, 5);
-          choiceNote("Hangi " + name + "?", ["PlusClouds'ta birden çok hesap çıktı. Doğru olana dokunun (ya da numarasını yazın):"], shown, saveAfter);
+          choiceNote("Hangi " + name + "?", ["CRM'de birden çok hesap çıktı. Doğru olana dokunun (ya da numarasını yazın):"], shown, saveAfter);
           return false;
         }
         choiceNote("“" + name + "” bulunamadı",
@@ -2952,7 +2955,7 @@
     if (intro && acc) {
       oppIntro.innerHTML = "";
       oppIntro.appendChild(document.createTextNode("✓ " + intro + " "));
-      oppIntro.appendChild(accountLink(acc.id, "PlusClouds'ta aç"));
+      oppIntro.appendChild(accountLink(acc.id, "CRM'de aç"));
       oppIntro.appendChild(el("div", null, keep ? "Fırsat bilgileriniz korundu; kontrol edip \u201cfırsatı kaydet\u201d deyin." : "Şimdi bu hesaba bağlı fırsatı doldurun."));
       oppIntro.hidden = false;
     }
@@ -2960,7 +2963,7 @@
     openPanel(true);
     var sc = oppForm.querySelector(".content"); if (sc) sc.scrollTop = 0;
   }
-  // Sayfadaki sekmeler (PlusClouds'taki Customers / Opportunities gibi): her sekmenin kendi düğmesi ve formu var.
+  // Sayfadaki sekmeler (CRM'deki Customers / Opportunities gibi): her sekmenin kendi düğmesi ve formu var.
   function setTab(t) {
     var acc = t === "account";
     $("tab-acc").classList.toggle("active", acc); $("tab-acc").setAttribute("aria-selected", acc);
@@ -2994,7 +2997,7 @@
   function searchAccounts(q) {
     var seq = ++oppSeq;
     oppList.innerHTML = "";
-    oppList.appendChild(el("p", null, "Aranıyor… (ilk aramada PlusClouds'taki hesaplar tarandığı için biraz sürebilir)"));
+    oppList.appendChild(el("p", null, "Aranıyor… (ilk aramada CRM'deki hesaplar tarandığı için biraz sürebilir)"));
     oppList.hidden = false;
     fetch("/api/crm/accounts/search", {
       method: "POST",
@@ -3117,7 +3120,7 @@
     }
     oppSend.disabled = true;
     oppSend.textContent = "Gönderiliyor…";
-    var wait = addCrmNote(true, "PlusClouds'ta fırsat oluşturuluyor: " + d.name, []);
+    var wait = addCrmNote(true, "CRM'de fırsat oluşturuluyor: " + d.name, []);
     wait.classList.add("pending");
     var accName = oppAccount.name;
     fetch("/api/crm/opportunity", {
@@ -3137,7 +3140,7 @@
           return;
         }
         if (!b.id) {
-          var unk = "PlusClouds cevap verdi ama fırsat id'si dönmedi. Tekrar göndermeden önce PlusClouds'ta Opportunities sayfasına bakın.";
+          var unk = "CRM cevap verdi ama fırsat id'si dönmedi. Tekrar göndermeden önce CRM'de Opportunities sayfasına bakın.";
           showOpp(false, "⚠ Fırsatın oluştuğu belli değil", [unk]);
           addCrmNote(false, "⚠ Fırsatın oluştuğu belli değil", [unk]);
           oppDone = true; oppSend.textContent = "Gönderildi";
@@ -3148,18 +3151,18 @@
         var title = "✓ Fırsat oluşturuldu: " + d.name;
         showOpp(true, title, [link]);
         if (b.linked === false) {
-          var warn = "PlusClouds fırsatı oluşturdu ama " + accName + " hesabına BAĞLAMADI. PlusClouds'ta Opportunities sayfasında fırsatı açıp Hesap alanını elle seçin.";
+          var warn = "CRM fırsatı oluşturdu ama " + accName + " hesabına BAĞLAMADI. CRM'de Opportunities sayfasında fırsatı açıp Hesap alanını elle seçin.";
           showOpp(false, "⚠ Fırsat oluştu, hesaba bağlanmadı: " + d.name, [warn]);
           addCrmNote(false, "⚠ Fırsat oluştu ama hesaba bağlanmadı", [warn], b.crm_account_id);
         } else {
-          addCrmNote(true, title, [b.linked ? accName + " hesabına bağlandı (kontrol edildi)." : accName + " hesabına gönderildi; bağlantı kontrol edilemedi, PlusClouds'ta bakın."], b.crm_account_id);
+          addCrmNote(true, title, [b.linked ? accName + " hesabına bağlandı (kontrol edildi)." : accName + " hesabına gönderildi; bağlantı kontrol edilemedi, CRM'de bakın."], b.crm_account_id);
         }
         oppDone = true;
         oppSend.textContent = "Gönderildi ✓";
       })
       .catch(function () {
         wait.remove();
-        var msg = "Sunucuya ulaşılamadı. Uygulama terminalde çalışıyor mu? (Fırsat oluşmuş olabilir; tekrar göndermeden önce PlusClouds'a bakın.)";
+        var msg = "Sunucuya ulaşılamadı. Uygulama terminalde çalışıyor mu? (Fırsat oluşmuş olabilir; tekrar göndermeden önce CRM'e bakın.)";
         showOpp(false, "Fırsat oluşturulamadı", [msg]);
         addCrmNote(false, "⚠ Fırsat oluşturulamadı", [msg]);
         oppSend.disabled = false; oppSend.textContent = OPP_BTN_LABEL;
@@ -3186,7 +3189,7 @@
 
 
   // ================= Model bilgisi =================
-  // Her iş tek modelle yapılır: PlusClouds GLM 5.3 Flash. Model seçimi yok.
+  // Her iş tek modelle yapılır: yapay zeka modeli. Model seçimi yok.
   function fmtCost(c) {
     if (c == null) return null;
     if (c === 0) return "$0";

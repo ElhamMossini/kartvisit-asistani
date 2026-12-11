@@ -1,6 +1,6 @@
 # Kartvizit Asistanı
 
-Kartvizit Asistanı, PlusClouds satış ekibi için hazırlanmış bir yardımcıdır. Fuarda, toplantıda ya da ziyarette aldığınız bir kartvizitin fotoğrafını çekersiniz; asistan kartı okur, şirketi araştırır ve müşteriyi PlusClouds CRM'e sizin yerinize kaydeder. Görüşmeden sonra da konuşarak o müşteri için bir satış fırsatı açabilirsiniz.
+Kartvizit Asistanı, satış ekipleri için hazırlanmış bir yardımcıdır. Fuarda, toplantıda ya da ziyarette aldığınız bir kartvizitin fotoğrafını çekersiniz; asistan kartı okur, şirketi araştırır ve müşteriyi CRM'e sizin yerinize kaydeder. Görüşmeden sonra da konuşarak o müşteri için bir satış fırsatı açabilirsiniz.
 
 ## Amacı
 
@@ -14,9 +14,9 @@ Kartvizit Asistanı, PlusClouds satış ekibi için hazırlanmış bir yardımc�
 - **Kartvizit okuma:** Fotoğraftan şirket adı, kişi, unvan, telefon, e-posta, web sitesi ve adresi okur. Birden fazla fotoğraf (örneğin ön ve arka yüz) birlikte gönderilebilir.
 - **Şirket araştırması:** Şirketin resmi web sitesini bulup okur, Türkçe kısa bir açıklama ve sektörüne uygun etiketler yazar.
 - **Alan adından doldurma:** Sadece şirketin alan adını (ör. `ornek.com`) yazmanız yeterlidir; asistan siteyi açar ve formu doldurur.
-- **Müşteri (hesap) oluşturma:** PlusClouds'taki "Create Account" formunun aynısını doldurur. Siz kontrol edip onaylayınca hesabı CRM'de açar.
+- **Müşteri (hesap) oluşturma:** CRM'deki "Create Account" (hesap oluştur) formunun aynısını doldurur. Siz kontrol edip onaylayınca hesabı CRM'de açar.
 - **Mükerrer kontrolü:** Aynı alan adı, telefon ya da şirket adıyla bir hesap zaten varsa durur ve size sorar.
-- **Yapay zeka ile zenginleştirme:** İsterseniz yeni hesabı PlusClouds'un yapay zekasıyla ek bilgilerle zenginleştirir.
+- **Yapay zeka ile zenginleştirme:** İsterseniz yeni hesabı CRM'in yapay zeka servisiyle ek bilgilerle zenginleştirir.
 - **Fırsat oluşturma:** Görüşmeyi konuşarak anlatırsınız; asistan fırsat formunu (ad, aşama, tutar, olasılık, son tarih, açıklama) doldurur.
 - **Akıllı müşteri eşleştirme:** Müşteri adı yanlış duyulsa ya da eksik yazılsa bile doğru hesabı bulur; yazarken öneriler gösterir.
 - **Sohbet asistanı:** Yazarak ya da konuşarak soru sorabilirsiniz: şirketi araştır, rakipleri kimler, toplantı notu hazırla, tanışma e-postası yaz gibi.
@@ -33,7 +33,7 @@ Kartı okutmak tek başına hiçbir şeyi CRM'e göndermez. Kayıt sadece siz is
 4. Kartvizit yoksa **Şirket alan adı** kutusuna şirketin web adresini yazıp Enter'a basın.
 5. Hazır olunca **Hesabı oluştur** yazın, söyleyin ya da **CRM'e gönder** düğmesine basın.
 6. Aynı müşteri zaten varsa asistan sorar; "evet" derseniz yine de oluşturur.
-7. Sonuç sohbette görünür; bağlantıya tıklayıp hesabı PlusClouds'ta açabilirsiniz.
+7. Sonuç sohbette görünür; bağlantıya tıklayıp hesabı CRM'de açabilirsiniz.
 
 ### Fırsat eklemek
 
@@ -51,8 +51,8 @@ Kartı okutmak tek başına hiçbir şeyi CRM'e göndermez. Kayıt sadece siz is
 
 - **Google Chrome** (sesli kullanım için gerekir; konuşmayı Chrome yazıya çevirir).
 - Mac ya da Windows bilgisayar ve internet bağlantısı.
-- Bir **PlusClouds hesabı** ve bu hesabın **API anahtarı** (profil > API Tokens).
-- PlusClouds **yapay zeka anahtarı** (yöneticinizden alınır).
+- Bir **CRM hesabı**, CRM API adresi ve bu hesabın **API anahtarı**.
+- OpenAI uyumlu bir **yapay zeka modeli** (fotoğraf okuyabilen): adresi, anahtarı ve model adı (yöneticinizden alınır).
 
 ## Kurulum (bir kez)
 
@@ -67,9 +67,10 @@ Kartı okutmak tek başına hiçbir şeyi CRM'e göndermez. Kayıt sadece siz is
    cp .env.example .env
    open -e .env
    ```
-3. Açılan dosyada `buraya_...` yazan iki yere kendi anahtarlarınızı yazıp kaydedin:
-   - `PC_LLM_API_KEY` : PlusClouds yapay zeka anahtarı
-   - `PLUSCLOUDS_API_KEY` : PlusClouds API anahtarınız
+3. Açılan dosyada örnek değerlerin yerine kendi bilgilerinizi yazıp kaydedin:
+   - `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` : yapay zeka modelinin adresi, anahtarı ve adı
+   - `CRM_API_URL`, `CRM_API_KEY` : CRM API adresi ve API anahtarınız
+   - İsterseniz `CRM_WEB_URL` ("CRM'de aç" bağlantıları için) ve `CRM_AI_URL` (zenginleştirme için)
 4. Uygulamayı başlatın:
    ```bash
    cargo run --release
@@ -83,7 +84,7 @@ Durdurmak için Terminal'de **Ctrl + C** tuşlarına basın.
 
 - Anahtarlarınız sadece kendi bilgisayarınızdaki `.env` dosyasında durur. Bu dosyayı kimseyle paylaşmayın.
 - Uygulama varsayılan olarak sadece sizin bilgisayarınızdan açılır.
-- Fotoğraflar ve sohbet bilgisayarınıza kaydedilmez; tek kalıcı kayıt yeri PlusClouds CRM'dir.
+- Fotoğraflar ve sohbet bilgisayarınıza kaydedilmez; tek kalıcı kayıt yeri CRM'dir.
 - Hesaplar ve fırsatlar, API anahtarı kime aitse onun adına açılır.
 
 ## Sorun olursa
@@ -92,4 +93,5 @@ Durdurmak için Terminal'de **Ctrl + C** tuşlarına basın.
 - **Sayfa açılmıyor ("Cannot GET /"):** Adresi tam olarak `http://127.0.0.1:8000` yazın. Olmazsa `.env` dosyasına `BIND_ADDR=127.0.0.1:8001` ekleyip `http://127.0.0.1:8001` adresini açın.
 - **Mikrofon çalışmıyor:** Sayfayı Google Chrome ile açın ve mikrofon iznini verin.
 - **"Model çok yoğun" uyarısı:** Biraz bekleyip tekrar deneyin.
-- **PlusClouds hatası:** `.env` içindeki `PLUSCLOUDS_API_KEY` değerini kontrol edin.
+- **CRM hatası:** `.env` içindeki `CRM_API_URL` ve `CRM_API_KEY` değerlerini kontrol edin.
+- **Uygulama açılırken "ortam değişkeni eksik" hatası:** Hatada adı geçen satırı `.env` dosyasına ekleyin (örnek: `.env.example`).

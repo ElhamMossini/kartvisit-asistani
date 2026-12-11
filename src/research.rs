@@ -360,7 +360,7 @@ impl CardAgent {
         let prompt = format!(
             "Aşağıda {domain} sitesinin ana sayfası var. Bu sitenin sahibi olan şirketi/kurumu tanımla.\n\
              Sadece şu JSON'u yaz: {{\"name\": \"...\", \"phone\": \"...\", \"account_type\": \"corporate|individual\"}}\n\
-             - name: şirketin/markanın sitede geçen resmi adı (ör. \"Mercure Hotel Ankara Kızılay\", \"PlusClouds\"). \
+             - name: şirketin/markanın sitede geçen resmi adı (ör. \"Mercure Hotel Ankara Kızılay\", \"DataCores\"). \
                Slogan, sayfa başlığı süsü (\"Ana Sayfa\", \"Hoş Geldiniz\") ekleme. Anlaşılmıyorsa null.\n\
              - phone: sayfada AÇIKÇA yazan ana iletişim telefonu (yoksa null; uydurma).\n\
              - account_type: kişisel site/serbest çalışan ise individual, değilse corporate.\n\n\
@@ -694,7 +694,7 @@ mod tests {
         assert_eq!(root_domain("www.canva.com"), "canva.com");
         assert_eq!(root_domain("https://tr.canva.com/tr_tr/"), "canva.com");
         assert_eq!(root_domain("shop.firma.com.tr"), "firma.com.tr");
-        assert_eq!(root_domain("plusclouds.com"), "plusclouds.com");
+        assert_eq!(root_domain("datacores.com"), "datacores.com");
         assert_eq!(root_domain("canva-graphic-design-creator.softonic.com.tr"), "softonic.com.tr");
     }
 
@@ -702,8 +702,8 @@ mod tests {
     fn dogru_siteler_kabul() {
         assert!(fits("bilverasoftware.com", "Bilvera Software"));
         assert!(fits("bilvera.com", "Bilvera Yazılım A.Ş."));
-        assert!(fits("plusclouds.com", "PlusClouds"));
-        assert!(fits("plusclouds.com", "Plus Clouds Bilişim"));
+        assert!(fits("datacores.com", "DataCores"));
+        assert!(fits("datacores.com", "Data Cores Bilişim"));
         assert!(fits("canva.com", "Canva"));
         assert!(fits("turktelekom.com.tr", "Türk Telekom"));
     }
@@ -716,7 +716,7 @@ mod tests {
         // İndirme/ansiklopedi/sosyal medya siteleri
         assert!(!fits(&root_domain("canva-graphic-design-creator.softonic.com.tr"), "Canva"));
         assert!(!fits("wikipedia.org", "Canva"));
-        assert!(!fits("linkedin.com", "PlusClouds"));
+        assert!(!fits("linkedin.com", "DataCores"));
         // İlgisiz site
         assert!(!fits("example.com", "Canva"));
     }
@@ -742,8 +742,8 @@ mod tests {
         assert!(!domain_has_all_tokens("mercure.com", &t)); // şube: web'den de kaynak toplanır
         let c = distinctive_tokens("Canva");
         assert!(domain_has_all_tokens("canva.com", &c));
-        let p = distinctive_tokens("Plus Clouds");
-        assert!(domain_has_all_tokens("plusclouds.com", &p));
+        let p = distinctive_tokens("Data Cores");
+        assert!(domain_has_all_tokens("datacores.com", &p));
     }
 
     #[test]
@@ -755,9 +755,9 @@ mod tests {
 
     #[test]
     fn sayfa_adi_kontrolu() {
-        let t = distinctive_tokens("PlusClouds");
-        assert!(page_mentions("PlusClouds | Infrastructure for SaaS", "", &t));
-        assert!(page_mentions("Ana sayfa", "Plus Clouds ile bulut altyapınız hazır", &t));
+        let t = distinctive_tokens("DataCores");
+        assert!(page_mentions("DataCores | Infrastructure for SaaS", "", &t));
+        assert!(page_mentions("Ana sayfa", "Data Cores ile bulut altyapınız hazır", &t));
         assert!(!page_mentions("This domain is for sale", "Buy this domain today", &t));
         let b = distinctive_tokens("Bilvera Software");
         assert!(!page_mentions("Nilvera e-Fatura", "Nilvera ile e-dönüşüm", &b));

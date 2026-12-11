@@ -1,20 +1,20 @@
 //! "Kaydettikten sonra yapay zeka ile zenginleştir" kutusu.
 //!
-//! PlusClouds'un kendi web arayüzü (cloud.plusclouds.com, enrich-account-*.js ve api-*.js
+//! CRM'in kendi web arayüzü (enrich-account-*.js ve api-*.js
 //! dosyaları, 2026-12-11 okundu) hesap kaydedildikten sonra şunu yapıyor; biz de aynısını yapıyoruz:
 //!
 //!   1. Hesabı oku (`GET /crm/accounts/{id}`). Ne açıklama ne alan adı varsa → atla.
 //!   2. Açıklama yoksa: alan adından açıklama yazdır
 //!      `POST {AI}/iam/accounts/extract-domain-information  {"content": "<alan adı>"}`
 //!      ve hesaba kaydet (`PATCH /crm/accounts/{id}  {"description": ...}`).
-//!   3. Şirketi analiz ettir (PlusClouds'un "company-analyzer" yardımcısı):
+//!   3. Şirketi analiz ettir (CRM'in "company-analyzer" yardımcısı):
 //!      `POST {AI}/crm/accounts/analyze-customer  {"content": "<hesap id>"}`
 //!      → `{industry[], sector_focus[], is_startup, target_markets[], services[]}`
 //!   4. Sadece boş olan profil alanlarını doldurup kaydet:
 //!      `PATCH /crm/accounts/{id}  {"company_profile": {..., enriched_at, enriched_by}}`
 //!
-//! {AI} = `https://ai2.plusclouds.com` (arayüzün config.json'undaki AI_API_URL). Arayüz bu servise
-//! de aynı kullanıcı anahtarıyla (Bearer) gidiyor, bu yüzden PLUSCLOUDS_API_KEY kullanılır.
+//! {AI} = .env'deki CRM_AI_URL (CRM arayüzünün config.json'undaki AI_API_URL). Arayüz bu servise
+//! de aynı kullanıcı anahtarıyla (Bearer) gidiyor, bu yüzden CRM_API_KEY kullanılır.
 //!
 //! Zenginleştirme hesap oluşturmayı ASLA engellemez: tarayıcı bunu hesap oluştuktan sonra ayrıca çağırır.
 
@@ -35,7 +35,7 @@ const RW_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Deserialize)]
 pub struct EnrichRequest {
-    /// PlusClouds'taki hesabın id'si (az önce oluşturulan).
+    /// CRM'deki hesabın id'si (az önce oluşturulan).
     pub id: String,
     /// Formdan: hesap okunamazsa yedek olarak kullanılır.
     #[serde(default)]
@@ -59,7 +59,7 @@ pub struct EnrichResponse {
     /// Alan adından yazılıp hesaba eklenen açıklama (varsa).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description_added: Option<String>,
-    /// Profil PlusClouds'a kaydedildi mi?
+    /// Profil CRM'e kaydedildi mi?
     pub saved: bool,
     /// Doldurulan alanlar (daha önce boş olanlar).
     pub filled: Vec<&'static str>,
@@ -74,7 +74,7 @@ impl EnrichResponse {
     }
 }
 
-/// PlusClouds'tan dönen hata.
+/// CRM'den dönen hata.
 #[derive(Debug)]
 struct ApiErr {
     /// 0 = hiç cevap gelmedi (ağ / zaman aşımı).
@@ -103,12 +103,12 @@ impl ApiErr {
     }
     fn turkish(&self) -> String {
         let why = match self.kind() {
-            "credit" => "PlusClouds hesabınızda yapay zeka kredisi yok. Kredi ekledikten sonra hesapta \"Enrich with AI\"a basabilirsiniz.".to_owned(),
+            "credit" => "CRM hesabınızda yapay zeka kredisi yok. Kredi ekledikten sonra hesapta \"Enrich with AI\"a basabilirsiniz.".to_owned(),
             "unreachable" => "Şirketin web sitesine ulaşılamadı.".to_owned(),
-            "validation" => "PlusClouds gönderilen bilgiyi kabul etmedi (422).".to_owned(),
+            "validation" => "CRM gönderilen bilgiyi kabul etmedi (422).".to_owned(),
             "permission" => "Anahtarınızın bu işleme yetkisi yok (401/403).".to_owned(),
-            "network" => "PlusClouds'a ulaşılamadı veya zamanında cevap gelmedi.".to_owned(),
-            _ => format!("PlusClouds hata döndürdü (HTTP {}).", self.status),
+            "network" => "CRM'e ulaşılamadı veya zamanında cevap gelmedi.".to_owned(),
+            _ => format!("CRM hata döndürdü (HTTP {}).", self.status),
         };
         format!("Zenginleştirme yapılamadı ({}): {why} Ayrıntı: {}", self.step, self.message)
     }
@@ -118,8 +118,14 @@ impl CrmClient {
     /// Hesabı yapay zeka ile zenginleştirir. Hiçbir zaman panik/hata fırlatmaz; sonucu JSON olarak döner.
     pub async fn enrich_account(&self, req: EnrichRequest) -> EnrichResponse {
         let Some(key) = self.key() else {
-            return EnrichResponse::skipped("not-configured", "PlusClouds anahtarı ayarlı değil (.env: PLUSCLOUDS_API_KEY).");
+            return EnrichResponse::skipped("not-configured", "CRM anahtarı ayarlı değil (.env: CRM_API_KEY).");
         };
+        if self.ai_base_url.is_empty() {
+            return EnrichResponse::skipped(
+                "not-configured",
+                "Zenginleştirme servisinin adresi ayarlı değil (.env: CRM_AI_URL). Hesap oluşturuldu.",
+            );
+        }
         let id = req.id.trim();
         // id sadece adres içinde kullanılır: harf, rakam ve tire dışında bir şey kabul etme.
         if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
@@ -152,7 +158,7 @@ impl CrmClient {
         if description.is_empty() && domain.is_empty() {
             return EnrichResponse::skipped(
                 "no-input",
-                "Zenginleştirme atlandı: hesapta ne açıklama ne alan adı var. Alan adı veya açıklama ekleyip PlusClouds'ta \"Enrich with AI\"a basabilirsiniz.",
+                "Zenginleştirme atlandı: hesapta ne açıklama ne alan adı var. Alan adı veya açıklama ekleyip CRM'de \"Enrich with AI\"a basabilirsiniz.",
             );
         }
 
@@ -245,8 +251,8 @@ impl CrmClient {
         tracing::info!(ms = started.elapsed().as_millis() as u64, saved, filled = ?filled, "zenginleştirme bitti");
 
         let message = if !saved {
-            "Yapay zeka şirketi analiz etti (aşağıda), ama PlusClouds bu profili hesaba KAYDETMEDİ: \
-             hesap bilgilerinde \"company_profile\" alanı tutulmuyor. (PlusClouds'un kendi ekranı da bu durumda \
+            "Yapay zeka şirketi analiz etti (aşağıda), ama CRM bu profili hesaba KAYDETMEDİ: \
+             hesap bilgilerinde \"company_profile\" alanı tutulmuyor. (CRM'in kendi ekranı da bu durumda \
              profili sadece ekranda gösteriyor.) Açıklama ve etiketler etkilenmedi."
                 .to_owned()
         } else if filled.is_empty() {
@@ -273,7 +279,7 @@ impl CrmClient {
         out
     }
 
-    /// PlusClouds yapay zeka servisine POST. Anahtar 401/403 alırsa (varsa) PC_LLM_API_KEY ile bir kez daha dener.
+    /// CRM yapay zeka servisine POST. Anahtar 401/403 alırsa (varsa) LLM_API_KEY ile bir kez daha dener.
     async fn ai_post(&self, key: &str, path: &str, body: &Value, step: &'static str) -> Result<Value, ApiErr> {
         let url = format!("{}{path}", self.ai_base_url);
         let send = |k: String| {
@@ -284,7 +290,7 @@ impl CrmClient {
         let mut out = send(key.to_owned()).await;
         if let (Err(e), Some(alt)) = (&out, &self.ai_alt_key) {
             if e.status == 401 || e.status == 403 {
-                tracing::warn!("zenginleştirme: PLUSCLOUDS_API_KEY reddedildi ({}), PC_LLM_API_KEY deneniyor", e.status);
+                tracing::warn!("zenginleştirme: CRM_API_KEY reddedildi ({}), LLM_API_KEY deneniyor", e.status);
                 out = send(alt.clone()).await;
             }
         }
@@ -293,7 +299,7 @@ impl CrmClient {
     }
 }
 
-/// Cevabı okur: 2xx → JSON, değilse ApiErr (PlusClouds'un mesajıyla).
+/// Cevabı okur: 2xx → JSON, değilse ApiErr (CRM'in mesajıyla).
 async fn read(r: Result<reqwest::Response, reqwest::Error>, step: &'static str) -> Result<Value, ApiErr> {
     let resp = r.map_err(|e| ApiErr {
         status: 0,

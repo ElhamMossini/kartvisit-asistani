@@ -124,7 +124,7 @@ impl WebTools {
 
     /// Belirli bir adı (şirket/kişi) arar ve adı tutmayan sonuçları (benzer isimli başka şirketler) eler.
     ///
-    /// - Ad boşluk/büyük harf/Türkçe karakterden bağımsız eşleşir: "Plus Clouds" = "PlusClouds" = plusclouds.com.
+    /// - Ad boşluk/büyük harf/Türkçe karakterden bağımsız eşleşir: "Data Cores" = "DataCores" = datacores.com.
     /// - Olası siteler doğrudan denenir (bilverasoftware.com, bilvera.com, bilvera.com.tr, ...).
     /// - Birden çok arama motoru (DuckDuckGo, DuckDuckGo Lite, Bing) AYNI ANDA sorgulanır, sonuçlar birleştirilir.
     ///
@@ -357,7 +357,7 @@ pub fn distinctive_tokens(name: &str) -> Vec<String> {
 }
 
 /// Metin aranan adı içeriyor mu? Boşluk, büyük/küçük harf ve Türkçe karakterden bağımsız:
-/// "Plus Clouds" → "plus clouds", "PlusClouds", "plusclouds.com", "PlusCloud" tutar;
+/// "Data Cores" → "data cores", "DataCores", "datacores.com", "DataCore" tutar;
 /// "Bilvera" → "Nilvera" tutmaz.
 pub fn name_matches(text: &str, tokens: &[String]) -> bool {
     if tokens.is_empty() {
@@ -985,17 +985,17 @@ mod tests {
 
     #[test]
     fn matches_spacing_variants() {
-        let t = distinctive_tokens("Plus Clouds");
-        assert_eq!(t, vec!["plus".to_owned(), "clouds".to_owned()]);
-        assert!(name_matches("PlusClouds | Cloud CRM", &t));
-        assert!(name_matches("https://plusclouds.com/", &t));
-        assert!(name_matches("Plus Clouds Bilişim", &t));
-        assert!(name_matches("pluscloud", &t));
-        assert!(!name_matches("PlayStation Plus", &t));
+        let t = distinctive_tokens("Data Cores");
+        assert_eq!(t, vec!["data".to_owned(), "cores".to_owned()]);
+        assert!(name_matches("DataCores | Cloud CRM", &t));
+        assert!(name_matches("https://datacores.com/", &t));
+        assert!(name_matches("Data Cores Bilişim", &t));
+        assert!(name_matches("datacore", &t));
+        assert!(!name_matches("Big Data Analytics", &t));
         assert!(!name_matches("TV+ yayın", &t));
         let hits = vec![
-            hit("PlayStation Plus", "https://playstation.com/plus", "oyun"),
-            hit("PlusClouds", "https://plusclouds.com/", "Bulut ve CRM"),
+            hit("Big Data Analytics", "https://bigdata.example/data", "veri"),
+            hit("DataCores", "https://datacores.com/", "Bulut ve CRM"),
         ];
         let (kept, rest) = split_hits(hits, &t);
         assert_eq!(kept.len(), 1);
@@ -1023,8 +1023,8 @@ mod tests {
         assert_eq!(kept.len(), 2, "{kept:?}");
         assert!(kept.iter().all(|h| h.official_site));
         assert_eq!(rest.len(), 2);
-        let d2 = candidate_domains("Plus Clouds");
-        assert_eq!(d2[0], "plusclouds.com");
+        let d2 = candidate_domains("Data Cores");
+        assert_eq!(d2[0], "datacores.com");
     }
 
     #[test]

@@ -1,11 +1,11 @@
-//! PlusClouds CRM bağlantısı: formdaki hesabı PlusClouds'ta gerçekten oluşturur.
+//! CRM bağlantısı: formdaki hesabı CRM'de gerçekten oluşturur.
 //!
-//! Akış (tarayıcı → bizim sunucu → PlusClouds):
+//! Akış (tarayıcı → bizim sunucu → CRM):
 //!   1. Kullanıcı sayfada "CRM'e gönder"e basar ve onaylar.
 //!   2. Tarayıcı bizim sunucuya `POST /api/crm/create` isteği atar (JSON).
-//!   3. Bu dosyadaki kod, .env'deki PLUSCLOUDS_API_KEY ile PlusClouds'a
+//!   3. Bu dosyadaki kod, .env'deki CRM_API_KEY ile CRM'e
 //!      `POST /leo/crm/accounts` isteği atar.
-//!   4. PlusClouds'un cevabı (yeni hesabın id'si ya da hata mesajı) tarayıcıya geri döner.
+//!   4. CRM'in cevabı (yeni hesabın id'si ya da hata mesajı) tarayıcıya geri döner.
 //!
 //! Anahtar (token) sadece sunucuda durur; tarayıcıya hiç gitmez ve log'a hiç yazılmaz.
 
@@ -18,9 +18,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-/// PlusClouds API'sinin varsayılan adresi (.env'de PLUSCLOUDS_BASE_URL ile değiştirilebilir).
-const DEFAULT_BASE_URL: &str = "https://apiv4.plusclouds.com";
-
 /// Hesap türü id'leri (GET /iam/account-types ile bulundu, 2026-12-05).
 /// Önce API'den güncel listeyi okumayı deneriz; okuyamazsak bunları kullanırız.
 const CORPORATE_TYPE_ID: &str = "1d5db49b-6d5b-40ab-b496-8578faca5a40";
@@ -30,9 +27,9 @@ const INDIVIDUAL_TYPE_ID: &str = "9984a2c9-6496-4a80-bb97-df2e9c18a19d";
 // 1) Ayarlar: .env dosyasından okunur
 // ---------------------------------------------------------------------------
 
-/// PlusClouds bağlantı ayarları.
+/// CRM bağlantı ayarları.
 pub struct CrmClient {
-    /// .env'deki PLUSCLOUDS_API_KEY. Yoksa `None` (buton anlaşılır bir mesaj gösterir).
+    /// .env'deki CRM_API_KEY. Yoksa `None` (buton anlaşılır bir mesaj gösterir).
     api_key: Option<String>,
     /// API'nin taban adresi.
     base_url: String,
@@ -41,43 +38,41 @@ pub struct CrmClient {
     http: reqwest::Client,
     /// Hesap türü id'leri (kurumsal, bireysel): ilk başarılı okumadan sonra hafızada tutulur.
     type_cache: std::sync::Mutex<Option<(String, String)>>,
-    /// POST bekleme süresi (.env: PLUSCLOUDS_TIMEOUT_SECS, varsayılan 60).
+    /// POST bekleme süresi (.env: CRM_TIMEOUT_SECS, varsayılan 60).
     post_timeout: Duration,
     /// Son tam hesap listesi (zaman, hesaplar): 2 dakika geçerli.
     list_cache: std::sync::Mutex<Option<(Instant, Vec<Value>)>>,
-    /// PlusClouds'un yapay zeka servisi (zenginleştirme için). PlusClouds web arayüzünün
-    /// config.json'undaki AI_API_URL ile aynı. .env: PLUSCLOUDS_AI_URL.
+    /// CRM'in yapay zeka servisi (zenginleştirme için). CRM web arayüzünün
+    /// config.json'undaki AI_API_URL ile aynı. .env: CRM_AI_URL.
     pub(crate) ai_base_url: String,
-    /// Yedek anahtar: zenginleştirme PLUSCLOUDS_API_KEY ile 401/403 alırsa PC_LLM_API_KEY denenir.
+    /// Yedek anahtar: zenginleştirme CRM_API_KEY ile 401/403 alırsa LLM_API_KEY denenir.
     pub(crate) ai_alt_key: Option<String>,
 }
 
-/// PlusClouds yapay zeka servisinin varsayılan adresi (web arayüzünün config.json'undan, 2026-12-11).
-const DEFAULT_AI_URL: &str = "https://ai2.plusclouds.com";
-
 /// Bağlantı kurma süresi sınırı.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-/// Hesap oluşturma (POST) için varsayılan bekleme süresi: PlusClouds bazen yavaş, özellikle ilk istekte.
+/// Hesap oluşturma (POST) için varsayılan bekleme süresi: CRM bazen yavaş, özellikle ilk istekte.
 const POST_TIMEOUT_SECS: u64 = 60;
 /// Okuma (GET) istekleri için bekleme süresi. GET'ler zaman aşımında bir kez tekrar denenir.
 const GET_TIMEOUT: Duration = Duration::from_secs(15);
 
 impl CrmClient {
     /// Ayarları ortam değişkenlerinden (.env) okur.
-    pub fn from_env() -> Result<Self, reqwest::Error> {
-        let api_key = std::env::var("PLUSCLOUDS_API_KEY")
-            .ok()
-            .map(|k| k.trim().to_owned())
-            .filter(|k| !k.is_empty());
-        let base_url = std::env::var("PLUSCLOUDS_BASE_URL")
-            .ok()
-            .filter(|u| !u.trim().is_empty())
-            .unwrap_or_else(|| DEFAULT_BASE_URL.to_owned())
+    /// Anahtar varsa adres de zorunludur; yoksa hangi satırın eksik olduğunu söyleyen bir hata döner.
+    pub fn from_env() -> Result<Self, String> {
+        use crate::llm::env_any;
+        let api_key = env_any(&["CRM_API_KEY"]);
+        let base_url = env_any(&["CRM_API_URL"])
+            .unwrap_or_default()
             .trim_end_matches('/')
             .to_owned();
+        if api_key.is_some() && base_url.is_empty() {
+            return Err("CRM anahtarı var ama adresi yok. .env dosyasına CRM_API_URL=... satırını ekleyin \
+                        (CRM API'sinin adresi, örnek: .env.example)."
+                .into());
+        }
         let post_timeout = Duration::from_secs(
-            std::env::var("PLUSCLOUDS_TIMEOUT_SECS")
-                .ok()
+            env_any(&["CRM_TIMEOUT_SECS"])
                 .and_then(|v| v.trim().parse().ok())
                 .filter(|&n: &u64| (5..=300).contains(&n))
                 .unwrap_or(POST_TIMEOUT_SECS),
@@ -88,18 +83,14 @@ impl CrmClient {
             .timeout(post_timeout)
             .pool_idle_timeout(Duration::from_secs(90))
             .tcp_keepalive(Duration::from_secs(30))
-            .build()?;
-        let ai_base_url = std::env::var("PLUSCLOUDS_AI_URL")
-            .ok()
-            .filter(|u| !u.trim().is_empty())
-            .unwrap_or_else(|| DEFAULT_AI_URL.to_owned())
-            .trim()
+            .build()
+            .map_err(|e| format!("HTTP istemcisi oluşturulamadı: {e}"))?;
+        // Boşsa "yapay zeka ile zenginleştir" adımı atlanır (hesap yine oluşturulur).
+        let ai_base_url = env_any(&["CRM_AI_URL"])
+            .unwrap_or_default()
             .trim_end_matches('/')
             .to_owned();
-        let ai_alt_key = std::env::var("PC_LLM_API_KEY")
-            .ok()
-            .map(|k| k.trim().to_owned())
-            .filter(|k| !k.is_empty() && Some(k) != api_key.as_ref());
+        let ai_alt_key = env_any(&["LLM_API_KEY"]).filter(|k| Some(k) != api_key.as_ref());
         Ok(Self {
             api_key,
             base_url,
@@ -112,13 +103,13 @@ impl CrmClient {
         })
     }
 
-    /// Sunucu açılırken bir kez çağrılır: hesap türlerini okur ve PlusClouds bağlantısını ısıtır.
+    /// Sunucu açılırken bir kez çağrılır: hesap türlerini okur ve CRM bağlantısını ısıtır.
     /// Böylece kullanıcının ilk "CRM'e gönder"i soğuk bağlantı yüzünden yavaşlamaz.
     pub async fn warm_up(&self) {
         let Some(key) = self.api_key.as_deref() else { return };
         let t = Instant::now();
         let _ = self.account_type_id(key, false).await;
-        tracing::info!(ms = t.elapsed().as_millis() as u64, "PlusClouds bağlantısı hazırlandı");
+        tracing::info!(ms = t.elapsed().as_millis() as u64, "CRM bağlantısı hazırlandı");
     }
 
     pub(crate) fn key(&self) -> Option<&str> {
@@ -139,7 +130,7 @@ impl CrmClient {
 
 
 /// Hesap listesinin okunduğu adresler, denenme sırasıyla. `accounts-perspective`,
-/// PlusClouds web arayüzünün Müşteriler sayfasında kullandığı liste (hesap adlarını da içerir).
+/// CRM web arayüzünün Müşteriler sayfasında kullandığı liste (hesap adlarını da içerir).
 const ACCOUNT_LIST_PATHS: &[&str] = &["/crm/accounts-perspective", "/crm/accounts"];
 /// En fazla bu kadar sayfa okunur (sayfa başı 100 hesapsa 6000 hesap).
 const MAX_PAGES: u32 = 60;
@@ -175,7 +166,7 @@ impl PageFetcher {
         let mut query: Vec<(&str, &str)> = vec![("paginate", "true"), ("page", &page_s), ("per_page", "100"), ("perPage", "100"), ("limit", "100")];
         if let Some(s) = search.filter(|s| !s.trim().is_empty()) {
             query.push(("search", s));
-            // PlusClouds'un kendi hesap seçicisi `?name=` ile arıyor (cloud.plusclouds.com JS, 2026-12-11).
+            // CRM'in kendi hesap seçicisi `?name=` ile arıyor (CRM web arayüzünün JS kodu, 2026-12-11).
             query.push(("name", s));
         }
         let mut last_err = String::new();
@@ -202,9 +193,9 @@ impl PageFetcher {
                         .map(|n| n as u32);
                     return Ok(Page { items, last_page });
                 }
-                Ok(r) => return Err(format!("PlusClouds HTTP {} döndü", r.status().as_u16())),
+                Ok(r) => return Err(format!("CRM HTTP {} döndü", r.status().as_u16())),
                 Err(e) if e.is_timeout() && attempt == 1 => last_err = "zaman aşımı".into(),
-                Err(e) => return Err(if e.is_timeout() { "zaman aşımı".into() } else { format!("PlusClouds'a bağlanılamadı: {e}") }),
+                Err(e) => return Err(if e.is_timeout() { "zaman aşımı".into() } else { format!("CRM'e bağlanılamadı: {e}") }),
             }
         }
         Err(last_err)
@@ -255,7 +246,7 @@ pub struct CrmCreateRequest {
     /// "Beni başarı yöneticisi olarak ata" kutusu.
     #[serde(default)]
     pub assign_me_as_success_manager: bool,
-    // --- Ek alanlar (DENEYSEL: PlusClouds'un POST'ta bunları kabul ettiği henüz doğrulanmadı) ---
+    // --- Ek alanlar (DENEYSEL: CRM'in POST'ta bunları kabul ettiği henüz doğrulanmadı) ---
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]
@@ -265,7 +256,7 @@ pub struct CrmCreateRequest {
     /// `true` ise ek alanlar hiç gönderilmez, sadece temel alanlar gider.
     #[serde(default)]
     pub only_core: bool,
-    /// Etiketler. PlusClouds'un kendi Create Account formu `"tags": ["a", "b"]` gönderiyor
+    /// Etiketler. CRM'in kendi Create Account formu `"tags": ["a", "b"]` gönderiyor
     /// (kullanıcı tarayıcının Network sekmesinden doğruladı, 2026-12-07), bu yüzden temel alanlara dahil.
     #[serde(default)]
     pub tags: Vec<String>,
@@ -291,19 +282,19 @@ pub fn clean_tags(tags: &[String]) -> Vec<String> {
 /// Başarılı olunca tarayıcıya dönen JSON.
 #[derive(Debug, Serialize)]
 pub struct CrmCreateResponse {
-    /// PlusClouds'taki yeni hesabın id'si.
+    /// CRM'deki yeni hesabın id'si.
     pub id: Option<String>,
-    /// PlusClouds'a gerçekten gönderilen alanlar.
+    /// CRM'e gerçekten gönderilen alanlar.
     pub sent: Value,
     /// Ek alanlar hata verdiği için sadece temel alanlarla tekrar mı denendi?
     pub extras_dropped: bool,
     /// Kullanıcıya gösterilecek kısa not.
     pub note: String,
-    /// PlusClouds'un bildirdiği oluşturulma zamanı. Eskiyse hesap aslında zaten vardı demektir.
+    /// CRM'in bildirdiği oluşturulma zamanı. Eskiyse hesap aslında zaten vardı demektir.
     pub created_at: Option<String>,
     /// Güvenlik kontrolünden geçemediği için gönderilmeyen alanlar ve sebepleri.
     pub dropped: Vec<String>,
-    /// `true`: PlusClouds yeni hesap açmadı, ZATEN VAR OLAN bir hesabı döndürdü
+    /// `true`: CRM yeni hesap açmadı, ZATEN VAR OLAN bir hesabı döndürdü
     /// (dönen id göndermeden önce listede vardı ya da oluşturulma tarihi 1 günden eski).
     pub existed: bool,
 }
@@ -314,15 +305,15 @@ pub struct CrmCreateResponse {
 
 #[derive(Debug)]
 pub enum CrmError {
-    /// .env'de PLUSCLOUDS_API_KEY yok.
+    /// .env'de CRM_API_KEY yok.
     NotConfigured,
     /// Formdan gelen veri eksik (ör. hesap adı boş).
     BadRequest(String),
-    /// PlusClouds'a hiç ulaşılamadı (internet yok, zaman aşımı...).
+    /// CRM'e hiç ulaşılamadı (internet yok, zaman aşımı...).
     Network(String),
-    /// PlusClouds zamanında (PLUSCLOUDS_TIMEOUT_SECS) cevap vermedi ve hesap listesinde de görünmüyor.
+    /// CRM zamanında (CRM_TIMEOUT_SECS) cevap vermedi ve hesap listesinde de görünmüyor.
     Timeout { extras_were_sent: bool },
-    /// PlusClouds cevap verdi ama hata kodu döndü (401, 422, 500...).
+    /// CRM cevap verdi ama hata kodu döndü (401, 422, 500...).
     Upstream { status: u16, message: String, extras_were_sent: bool },
 }
 
@@ -332,7 +323,7 @@ impl IntoResponse for CrmError {
             CrmError::NotConfigured => (
                 StatusCode::SERVICE_UNAVAILABLE,
                 "crm_not_configured",
-                "PlusClouds anahtarı ayarlı değil. .env dosyasına PLUSCLOUDS_API_KEY=... satırını ekleyip \
+                "CRM anahtarı ayarlı değil. .env dosyasına CRM_API_KEY=... satırını ekleyip \
                  sunucuyu yeniden başlatın (Ctrl+C, sonra cargo run --release)."
                     .to_owned(),
                 false,
@@ -342,12 +333,12 @@ impl IntoResponse for CrmError {
                 StatusCode::GATEWAY_TIMEOUT,
                 "crm_timeout",
                 if extras_were_sent {
-                    "PlusClouds zamanında cevap vermedi ve hesap listesinde de görünmüyor (yine de oluşmuş olabilir). \
-                     Ek alanlar (açıklama, telefon, alan adı) yavaşlatıyor olabilir: PlusClouds'ta Customers sayfasına \
+                    "CRM zamanında cevap vermedi ve hesap listesinde de görünmüyor (yine de oluşmuş olabilir). \
+                     Ek alanlar (açıklama, telefon, alan adı) yavaşlatıyor olabilir: CRM'de Customers sayfasına \
                      bakın; hesap yoksa sadece ad ve türle tekrar deneyin."
                 } else {
-                    "PlusClouds zamanında cevap vermedi ve hesap listesinde de görünmüyor (yine de oluşmuş olabilir). \
-                     Tekrar göndermeden önce PlusClouds'ta Customers sayfasına bakın."
+                    "CRM zamanında cevap vermedi ve hesap listesinde de görünmüyor (yine de oluşmuş olabilir). \
+                     Tekrar göndermeden önce CRM'de Customers sayfasına bakın."
                 }
                 .to_owned(),
                 extras_were_sent,
@@ -355,18 +346,18 @@ impl IntoResponse for CrmError {
             CrmError::Network(m) => (
                 StatusCode::BAD_GATEWAY,
                 "crm_unreachable",
-                format!("PlusClouds'a bağlanılamadı: {m}"),
+                format!("CRM'e bağlanılamadı: {m}"),
                 false,
             ),
             CrmError::Upstream { status, message, extras_were_sent } => {
                 let hint = match status {
-                    401 => "Anahtar geçersiz veya süresi dolmuş (401). .env'deki PLUSCLOUDS_API_KEY değerini kontrol edin.",
+                    401 => "Anahtar geçersiz veya süresi dolmuş (401). .env'deki CRM_API_KEY değerini kontrol edin.",
                     403 => "Bu anahtarın hesap oluşturma yetkisi yok (403).",
-                    404 => "Adres bulunamadı (404). PLUSCLOUDS_BASE_URL değerini kontrol edin.",
-                    422 => "PlusClouds gönderilen bilgileri kabul etmedi (422).",
+                    404 => "Adres bulunamadı (404). CRM_API_URL değerini kontrol edin.",
+                    422 => "CRM gönderilen bilgileri kabul etmedi (422).",
                     429 => "Çok fazla istek (429). Biraz bekleyip tekrar deneyin.",
-                    s if s >= 500 => "PlusClouds tarafında hata oluştu.",
-                    _ => "PlusClouds hata döndürdü.",
+                    s if s >= 500 => "CRM tarafında hata oluştu.",
+                    _ => "CRM hata döndürdü.",
                 };
                 (
                     StatusCode::BAD_GATEWAY,
@@ -384,11 +375,11 @@ impl IntoResponse for CrmError {
 }
 
 // ---------------------------------------------------------------------------
-// 4) Asıl iş: PlusClouds'ta hesap oluşturma
+// 4) Asıl iş: CRM'de hesap oluşturma
 // ---------------------------------------------------------------------------
 
 impl CrmClient {
-    /// Formdaki hesabı PlusClouds'ta oluşturur.
+    /// Formdaki hesabı CRM'de oluşturur.
     pub async fn create_account(&self, req: CrmCreateRequest) -> Result<CrmCreateResponse, CrmError> {
         // a) Anahtar yoksa hiç denemeyiz.
         let key = self.api_key.as_deref().ok_or(CrmError::NotConfigured)?;
@@ -399,14 +390,14 @@ impl CrmClient {
             return Err(CrmError::BadRequest("Hesap adı boş olamaz.".into()));
         }
 
-        // c) Hesap türünü PlusClouds id'sine çevir (hafızada varsa istek atılmaz).
+        // c) Hesap türünü CRM id'sine çevir (hafızada varsa istek atılmaz).
         let started = Instant::now();
         let wants_individual = req.account_type.as_deref() == Some("individual");
         let type_id = self.account_type_id(key, wants_individual).await;
         tracing::info!(ms = started.elapsed().as_millis() as u64, "adım: hesap türü");
 
         // Göndermeden önce aynı adlı mevcut hesapların id'lerini not al (okunamazsa boş).
-        // Sonra: dönen id bunlardan biriyse PlusClouds yeni hesap açmamış demektir;
+        // Sonra: dönen id bunlardan biriyse CRM yeni hesap açmamış demektir;
         // zaman aşımında da eski bir hesabı "yeni oluştu" sanmayız.
         let existing: Vec<String> = match self.list_accounts(key, &name).await {
             Ok(list) => list
@@ -419,7 +410,7 @@ impl CrmClient {
         };
         let sent_at = unix_now();
 
-        // d) Kesin çalıştığını bildiğimiz temel alanlar (curl ile test edildi; etiketler PlusClouds formundan doğrulandı).
+        // d) Kesin çalıştığını bildiğimiz temel alanlar (curl ile test edildi; etiketler CRM formundan doğrulandı).
         let mut core = json!({
             "name": name,
             "iam_account_type_id": type_id,
@@ -456,11 +447,11 @@ impl CrmClient {
 
         // g) Hesabı SADECE temel alanlarla oluştur. Gerçek testlerde (2026-12-05 ve 2026-12-11)
         //    açıklama/alan adı da POST'a eklenince /leo/crm/accounts 60 sn'de cevap vermedi; temel
-        //    alanlarla ~2 sn. Ek alanlar hemen ardından PATCH ile eklenir (PlusClouds arayüzü de
+        //    alanlarla ~2 sn. Ek alanlar hemen ardından PATCH ile eklenir (CRM arayüzü de
         //    açıklamayı böyle günceller).
         let c = self.post_safe(key, &core, &existing, sent_at).await?;
         let mut sent = core.clone();
-        let mut note = late_note(c.late, "Hesap PlusClouds'ta oluşturuldu.");
+        let mut note = late_note(c.late, "Hesap CRM'de oluşturuldu.");
         let mut extras_dropped = false;
 
         // h) Ek alanları ekle (zaten var olan bir hesabı DEĞİŞTİRMEYİZ).
@@ -479,11 +470,11 @@ impl CrmClient {
                                 sent[k] = v.clone();
                             }
                             if missing.is_empty() {
-                                note = late_note(c.late, "Hesap PlusClouds'ta oluşturuldu; açıklama/telefon/alan adı da eklendi.");
+                                note = late_note(c.late, "Hesap CRM'de oluşturuldu; açıklama/telefon/alan adı da eklendi.");
                             } else {
                                 note = format!(
-                                    "{} Ancak şu alanlar PlusClouds'ta görünmüyor: {}. Hesapta kontrol edin.",
-                                    late_note(c.late, "Hesap PlusClouds'ta oluşturuldu."),
+                                    "{} Ancak şu alanlar CRM'de görünmüyor: {}. Hesapta kontrol edin.",
+                                    late_note(c.late, "Hesap CRM'de oluşturuldu."),
                                     missing.join(", ")
                                 );
                             }
@@ -491,8 +482,8 @@ impl CrmClient {
                         Err(e) => {
                             extras_dropped = true;
                             note = format!(
-                                "{} Ama açıklama/telefon/alan adı eklenemedi ({e}); bunları PlusClouds'ta elle ekleyebilirsiniz.",
-                                late_note(c.late, "Hesap PlusClouds'ta oluşturuldu.")
+                                "{} Ama açıklama/telefon/alan adı eklenemedi ({e}); bunları CRM'de elle ekleyebilirsiniz.",
+                                late_note(c.late, "Hesap CRM'de oluşturuldu.")
                             );
                         }
                     }
@@ -515,7 +506,7 @@ impl CrmClient {
         })
     }
 
-    /// Yeni hesaba ek alanları yazar: `PATCH /crm/accounts/{id}`. PlusClouds'un kaydettiği hesabı döner.
+    /// Yeni hesaba ek alanları yazar: `PATCH /crm/accounts/{id}`. CRM'in kaydettiği hesabı döner.
     async fn patch_account_fields(&self, key: &str, id: &str, body: &Value) -> Result<Value, String> {
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
             return Err("geçersiz hesap id'si".into());
@@ -551,7 +542,7 @@ impl CrmClient {
 
     /// POST'u gönderir; zaman aşımı olursa KÖRÜ KÖRÜNE tekrar göndermez (hesap oluşmuş olabilir,
     /// çift kayıt açılır). Önce birkaç saniye bekleyip hesap listesinde bu adı arar:
-    /// bulursa "oluşmuş" der, bulamazsa kullanıcıya PlusClouds'a bakmasını söyler.
+    /// bulursa "oluşmuş" der, bulamazsa kullanıcıya CRM'e bakmasını söyler.
     async fn post_safe(&self, key: &str, body: &Value, existing: &[String], sent_at: i64) -> Result<Created, CrmError> {
         let t = Instant::now();
         let result = self.post_account(key, body).await;
@@ -591,11 +582,11 @@ impl CrmClient {
             .find(|id| !existing.iter().any(|e| e == id))
     }
 
-    /// Aynı hesap kontrolü için PlusClouds'taki hesapları okur.
+    /// Aynı hesap kontrolü için CRM'deki hesapları okur.
     ///
     /// Gerçek testte (2026-12-05) `GET /crm/accounts?search=` filtrelemedi ve sadece ilk 10 hesabı
     /// döndürdü. Bu yüzden:
-    ///   1. Önce aramayı dener (PlusClouds'un web arayüzünün kullandığı `accounts-perspective`
+    ///   1. Önce aramayı dener (CRM'in web arayüzünün kullandığı `accounts-perspective`
     ///      listesinde, sonra `accounts` listesinde). Dönen hesapların hepsi aranan adla ilgiliyse
     ///      filtre çalışıyor demektir, o sayfa yeter.
     ///   2. Filtre çalışmıyorsa TÜM sayfaları gezer (5'er sayfa aynı anda; en fazla
@@ -625,7 +616,7 @@ impl CrmClient {
                 // Bu listede hesap adı yok (ör. sadece id'ler): ad karşılaştırması yapılamaz.
                 let keys: Vec<&str> = first.items[0].as_object().map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
                 tracing::warn!(path, fields = ?keys, "hesap listesinde ad alanı yok, sıradaki deneniyor");
-                last_err = "PlusClouds hesap listesinde hesap adları yok".into();
+                last_err = "CRM hesap listesinde hesap adları yok".into();
                 continue;
             } else if first.items.iter().all(|a| related(a, name)) {
                 tracing::info!(path, count = first.items.len(), ms = t.elapsed().as_millis() as u64, "adım: hesap araması (filtre çalıştı)");
@@ -721,14 +712,14 @@ impl CrmClient {
         self.clone_light().get_page(key, path, search, page).await
     }
 
-    /// PlusClouds'a tek bir `POST /leo/crm/accounts` isteği atar. Başarılıysa yeni hesabın id'sini döner.
+    /// CRM'e tek bir `POST /leo/crm/accounts` isteği atar. Başarılıysa yeni hesabın id'sini döner.
     async fn post_account(&self, key: &str, body: &Value) -> Result<Created, CrmError> {
         let url = format!("{}/leo/crm/accounts", self.base_url);
         let has_extras = ["description", "phone_number", "domain_name"].iter().any(|k| body.get(*k).is_some());
         // Teşhis için: hangi alanlar, kaç bayt gidiyor (anahtar ASLA yazılmaz).
         let fields: Vec<&str> = body.as_object().map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
         let bytes = serde_json::to_vec(body).map_or(0, |b| b.len());
-        tracing::info!(url = %url, fields = ?fields, bytes, "PlusClouds'ta hesap oluşturuluyor (POST)");
+        tracing::info!(url = %url, fields = ?fields, bytes, "CRM'de hesap oluşturuluyor (POST)");
         let t = Instant::now();
 
         // reqwest ile isteği hazırla ve gönder:
@@ -738,7 +729,7 @@ impl CrmClient {
             .bearer_auth(key) // "Authorization: Bearer <token>" başlığı
             .header("Accept", "application/json")
             .json(body) // gövdeyi JSON olarak gönder (Content-Type: application/json)
-            .timeout(self.post_timeout) // PlusClouds yavaş olabilir: varsayılan 60 sn bekle
+            .timeout(self.post_timeout) // CRM yavaş olabilir: varsayılan 60 sn bekle
             .send()
             .await
             .map_err(|e| {
@@ -779,7 +770,7 @@ impl CrmClient {
             late: false,
             existed: false,
         };
-        tracing::info!(id = ?created.id, created_at = ?created.created_at, "PlusClouds cevap verdi");
+        tracing::info!(id = ?created.id, created_at = ?created.created_at, "CRM cevap verdi");
         Ok(created)
     }
 
@@ -848,7 +839,7 @@ fn field_label(k: &str) -> &'static str {
 /// Cevap geç geldiyse nota bunu ekler.
 fn late_note(late: bool, note: &str) -> String {
     if late {
-        format!("{note} PlusClouds geç cevap verdi ama hesap listede bulundu; tekrar gönderilmedi.")
+        format!("{note} CRM geç cevap verdi ama hesap listede bulundu; tekrar gönderilmedi.")
     } else {
         note.to_owned()
     }
@@ -860,7 +851,7 @@ struct Created {
     created_at: Option<String>,
     /// Cevap zaman aşımına uğradı ama hesap sonradan listede bulundu.
     late: bool,
-    /// PlusClouds yeni hesap yerine var olan bir hesabı döndürdü.
+    /// CRM yeni hesap yerine var olan bir hesabı döndürdü.
     existed: bool,
 }
 
@@ -911,7 +902,7 @@ pub struct CrmCheckRequest {
 /// Kontrol sonucu. Onay penceresi bunu gösterir.
 #[derive(Debug, Serialize, Default)]
 pub struct CrmCheckResponse {
-    /// PlusClouds'ta kaç hesaba bakıldı.
+    /// CRM'de kaç hesaba bakıldı.
     pub scanned: usize,
     /// Aynı/benzer ada veya aynı alan adına sahip mevcut hesaplar.
     pub matches: Vec<AccountMatch>,
@@ -921,7 +912,7 @@ pub struct CrmCheckResponse {
     pub lookup_error: Option<String>,
     /// Arama sadece yavaşlık yüzünden yapılamadıysa `true` (otomatik gönderim bunu engel saymaz).
     pub lookup_timeout: bool,
-    /// PlusClouds aramayı filtrelemeden ilgisiz hesaplar da döndürdüyse `true`:
+    /// CRM aramayı filtrelemeden ilgisiz hesaplar da döndürdüyse `true`:
     /// o zaman "benzer hesap yok" sonucuna tam güvenilemez (sadece ilk sayfaya bakılmıştır).
     pub search_unreliable: bool,
     /// Alan adı gönderilemez ise sebebi.
@@ -1004,11 +995,11 @@ impl CrmClient {
         }
 
         let Some(key) = self.api_key.as_deref() else {
-            out.lookup_error = Some("PLUSCLOUDS_API_KEY ayarlı değil".into());
+            out.lookup_error = Some("CRM_API_KEY ayarlı değil".into());
             return out;
         };
 
-        // PlusClouds'ta hesapları ara. NOT: `search`/`name` filtrelerinin PlusClouds'ta nasıl çalıştığı
+        // CRM'de hesapları ara. NOT: `search`/`name` filtrelerinin CRM'de nasıl çalıştığı
         // henüz doğrulanmadı; filtre çalışmazsa sadece ilk sayfadaki hesaplara bakılmış olur.
         let t = Instant::now();
         let list = match self.list_accounts(key, name).await {
@@ -1146,7 +1137,7 @@ pub fn phone_problem(phone: &str) -> Option<String> {
     None
 }
 
-/// PlusClouds'un hata gövdesinden okunabilir mesajı çıkarır.
+/// CRM'in hata gövdesinden okunabilir mesajı çıkarır.
 /// Genelde `{"message": "...", "errors": {"alan": ["..."]}}` şeklindedir.
 pub(crate) fn error_message(body: &str) -> String {
     let Ok(json) = serde_json::from_str::<Value>(body) else {
@@ -1178,12 +1169,12 @@ pub(crate) fn error_message(body: &str) -> String {
 // 5) Fırsat (opportunity) oluşturma
 // ---------------------------------------------------------------------------
 //
-// PlusClouds'un kendi "Create Opportunity" formu `POST /crm/opportunities` isteği atıyor
+// CRM'in kendi "Create Opportunity" formu `POST /crm/opportunities` isteği atıyor
 // (kullanıcı tarayıcının Network sekmesinden yakaladı ve curl ile denedi, 2026-12-07):
 //   {name, crm_account_id, opportunity_stage, type, description, source, deadline, income, probability, tags}
 // "Deal Size (USD)" alanı API'de `income` adıyla gidiyor. Tarih "YYYY-AA-GG".
 
-/// Aşama değerleri. "lead" doğrulandı; diğerleri PlusClouds ekranındaki adlardan türetildi.
+/// Aşama değerleri. "lead" doğrulandı; diğerleri CRM ekranındaki adlardan türetildi.
 pub const OPP_STAGES: &[&str] = &["lead", "qualification", "value_proposition", "proposal", "won", "lost"];
 /// Tür değerleri. "sales" doğrulandı; "business_development" ekrandaki addan türetildi.
 pub const OPP_TYPES: &[&str] = &["sales", "business_development"];
@@ -1191,11 +1182,11 @@ pub const OPP_TYPES: &[&str] = &["sales", "business_development"];
 /// Tarayıcının `POST /api/crm/opportunity` ile gönderdiği JSON.
 #[derive(Debug, Deserialize)]
 pub struct OppCreateRequest {
-    /// Fırsatın bağlanacağı PlusClouds hesabının id'si (zorunlu).
+    /// Fırsatın bağlanacağı CRM hesabının id'si (zorunlu).
     pub crm_account_id: String,
     /// Fırsat adı (zorunlu).
     pub name: String,
-    /// Hesabın adı (sadece hesabı listede hızlı bulmak için; PlusClouds'a gönderilmez).
+    /// Hesabın adı (sadece hesabı listede hızlı bulmak için; CRM'e gönderilmez).
     #[serde(default)]
     pub account_name: Option<String>,
     #[serde(default)]
@@ -1222,18 +1213,18 @@ pub struct OppCreateRequest {
 /// Başarılı olunca tarayıcıya dönen JSON.
 #[derive(Debug, Serialize)]
 pub struct OppCreateResponse {
-    /// PlusClouds'taki yeni fırsatın id'si.
+    /// CRM'deki yeni fırsatın id'si.
     pub id: Option<String>,
-    /// Fırsatın bağlandığı hesap (sayfada "PlusClouds'ta aç" linki için).
+    /// Fırsatın bağlandığı hesap (sayfada "CRM'de aç" linki için).
     pub crm_account_id: String,
-    /// PlusClouds'a gönderilen alanlar.
+    /// CRM'e gönderilen alanlar.
     pub sent: Value,
-    /// Fırsat hesaba gerçekten bağlandı mı? `Some(true)`: PlusClouds'un kaydında hesap id'si var;
+    /// Fırsat hesaba gerçekten bağlandı mı? `Some(true)`: CRM'in kaydında hesap id'si var;
     /// `Some(false)`: kayıtta hesap yok (bağlanamadı); `None`: kontrol edilemedi.
     pub linked: Option<bool>,
 }
 
-/// PlusClouds'un fırsat kaydındaki hesap id'si (alan adı sürümden sürüme değişebildiği için birkaç yere bakar).
+/// CRM'in fırsat kaydındaki hesap id'si (alan adı sürümden sürüme değişebildiği için birkaç yere bakar).
 pub fn opp_account_of(v: &Value) -> Option<String> {
     let d = if v["data"].is_object() { &v["data"] } else { v };
     d["crm_account_id"]
@@ -1264,7 +1255,7 @@ pub fn clean_date(d: &str) -> Option<String> {
     Some(format!("{y:04}-{m:02}-{day:02}"))
 }
 
-/// Fırsat isteğini doğrular ve PlusClouds'a gidecek JSON'u kurar.
+/// Fırsat isteğini doğrular ve CRM'e gidecek JSON'u kurar.
 pub fn build_opportunity(req: &OppCreateRequest) -> Result<Value, String> {
     let account = req.crm_account_id.trim();
     let id_ok = (8..=64).contains(&account.len()) && account.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
@@ -1474,12 +1465,12 @@ impl CrmClient {
         Vec::new()
     }
 
-    /// Fırsatı PlusClouds'ta oluşturur. Zaman aşımında tekrar GÖNDERMEZ (çift kayıt olmasın).
+    /// Fırsatı CRM'de oluşturur. Zaman aşımında tekrar GÖNDERMEZ (çift kayıt olmasın).
     pub async fn create_opportunity(&self, req: OppCreateRequest) -> Result<OppCreateResponse, CrmError> {
         let key = self.api_key.as_deref().ok_or(CrmError::NotConfigured)?;
         let mut body = build_opportunity(&req).map_err(CrmError::BadRequest)?;
         // Hesap oluşturma (/leo/crm/accounts) IAM hesabının id'sini döner; fırsat ise CRM hesabının id'sini
-        // ister (PlusClouds bilmediği id'yi sessizce null yapar → fırsat hesaba bağlanmaz). Doğru id'yi bul.
+        // ister (CRM bilmediği id'yi sessizce null yapar → fırsat hesaba bağlanmaz). Doğru id'yi bul.
         let account = self.resolve_crm_account_id(key, req.crm_account_id.trim(), req.account_name.as_deref()).await;
         body["crm_account_id"] = json!(account);
         let url = format!("{}/crm/opportunities", self.base_url);
@@ -1498,8 +1489,8 @@ impl CrmClient {
             Ok(r) => r,
             Err(e) if e.is_timeout() => {
                 return Err(CrmError::Network(
-                    "PlusClouds zamanında cevap vermedi. Fırsat yine de oluşmuş olabilir: tekrar göndermeden önce \
-                     PlusClouds'ta Opportunities sayfasına bakın."
+                    "CRM zamanında cevap vermedi. Fırsat yine de oluşmuş olabilir: tekrar göndermeden önce \
+                     CRM'de Opportunities sayfasına bakın."
                         .into(),
                 ))
             }
@@ -1520,7 +1511,7 @@ impl CrmClient {
         Ok(OppCreateResponse { id, crm_account_id: req.crm_account_id.trim().to_owned(), sent: body, linked })
     }
 
-    /// Verilen id'yi CRM hesap id'sine çevirir. PlusClouds'ta iki id var: IAM hesabı (`/leo/crm/accounts`
+    /// Verilen id'yi CRM hesap id'sine çevirir. CRM'de iki id var: IAM hesabı (`/leo/crm/accounts`
     /// cevabı, Müşteriler sayfasının linki) ve CRM hesabı (`accounts-perspective` listesindeki `id`;
     /// fırsatın `crm_account_id`'si bu). Listede `id` eşleşirse aynen, `iam_account_id` eşleşirse o satırın
     /// `id`'si kullanılır. Bulunamazsa verilen id aynen döner (sonra bağlantı kontrolü uyarır).
@@ -1553,7 +1544,7 @@ impl CrmClient {
                 Err(e) => tracing::warn!("fırsat: hesap listesi okunamadı: {e}"),
             }
         }
-        // 2) Doğrudan filtre (PlusClouds sütun filtresi; çalışmazsa sonuç süzülür).
+        // 2) Doğrudan filtre (CRM sütun filtresi; çalışmazsa sonuç süzülür).
         for path in ACCOUNT_LIST_PATHS {
             let url = format!("{}{}", self.base_url, path);
             let r = self
@@ -1646,7 +1637,7 @@ impl CrmClient {
     /// Hesapları adla arar (fırsat formunda hesap seçmek için). Sadece okur.
     pub async fn search_accounts(&self, q: &str) -> AccountSearchResponse {
         let Some(key) = self.api_key.as_deref() else {
-            return AccountSearchResponse { items: vec![], complete: false, error: Some("PlusClouds anahtarı ayarlı değil.".into()), best: None };
+            return AccountSearchResponse { items: vec![], complete: false, error: Some("CRM anahtarı ayarlı değil.".into()), best: None };
         };
         let needle = normalize(q);
         if needle.len() < 2 {
@@ -1778,7 +1769,7 @@ mod tests {
         assert!(domain_problem("canva.com", "Canva").is_none());
         assert!(domain_problem("www.linkedin.com", "LinkedIn").is_none());
         assert!(domain_warning("canva.com", "Canva").is_none());
-        assert!(domain_warning("plusclouds.com", "Plus Clouds A.Ş.").is_none());
+        assert!(domain_warning("datacores.com", "Data Cores A.Ş.").is_none());
         assert!(domain_warning("ornek.com", "Canva").is_some());
     }
 
