@@ -75,6 +75,12 @@ const MIN_SITE_CHARS: usize = 1500;
 /// Web sonuçlarından en fazla kaç sayfa daha okunsun (şube sayfası, haber, rehber...).
 const MAX_EXTRA_PAGES: usize = 2;
 
+/// Formdaki ad bu alan adına ait olabilir mi? (ör. "Getir" ↔ getir.com evet, "Getir" ↔ skool.com hayır)
+fn name_fits_domain(domain: &str, name: &str) -> bool {
+    let t = match_tokens(name);
+    !t.is_empty() && domain_fits_name(domain, name, &t)
+}
+
 impl CardAgent {
     /// Şirketin resmi sitesini bulur/doğrular ve açıklama yazar.
     pub async fn research_company(&self, web: &WebTools, req: ResearchRequest) -> ResearchResponse {
@@ -102,11 +108,12 @@ impl CardAgent {
                                 name = n.clone();
                                 out.name = Some(n);
                             }
-                            None if name.is_empty() => {
+                            // Sitede ad yok ve formdaki ad bu siteyle ilgisiz: eski şirketin adıyla
+                            // araştırma YAPILMAZ (yoksa ör. skool.com için Getir yazılır).
+                            None => {
                                 out.notes.push(format!("{d} sitesinden şirket adı anlaşılamadı. Hesap adını yazıp tekrar deneyin."));
                                 return out;
                             }
-                            None => {}
                         }
                     }
                     out.phone = found.phone;
@@ -114,6 +121,10 @@ impl CardAgent {
                 }
                 Err(e) if name.is_empty() => {
                     out.notes.push(format!("{d} açılamadı ({e}). Alan adını kontrol edin ya da hesap adını yazıp tekrar deneyin."));
+                    return out;
+                }
+                Err(e) if !name_fits_domain(&d, &name) => {
+                    out.notes.push(format!("{d} açılamadı ({e}). Formdaki \"{name}\" bu alan adıyla ilgisiz görünüyor; araştırma yapılmadı."));
                     return out;
                 }
                 Err(e) => out.notes.push(format!("{d} açılamadı ({e}); formdaki adla araştırılıyor.")),
@@ -274,7 +285,9 @@ impl CardAgent {
             .pointer("/choices/0/message/content")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        Ok(clean_description(answer))
+        // Açıklamaya telefon/e-posta yazılmaz; yazıldıysa ve kaynakta yoksa silinir.
+        let known = crate::verify::KnownContacts::from_sources(docs.iter().map(|d| d.text.as_str()));
+        Ok(clean_description(answer).map(|d| known.scrub_with(&d, "").0).filter(|d| !d.trim().is_empty()))
     }
 }
 
@@ -368,7 +381,9 @@ impl CardAgent {
         let v = parse_json_object(answer);
         let field = |k: &str| v[k].as_str().map(str::trim).filter(|s| !s.is_empty() && *s != "null").map(str::to_owned);
         let name = field("name").filter(|n| n.chars().count() <= 120);
-        let phone = field("phone").filter(|p| phone_problem(p).is_none());
+        // Telefon sitenin metninde AYNEN geçmiyorsa (model uydurduysa) kullanılmaz.
+        let on_page = crate::verify::KnownContacts::from_sources([title.as_str(), text.as_str()]);
+        let phone = field("phone").filter(|p| phone_problem(p).is_none() && on_page.phone_ok(p));
         let account_type = field("account_type").filter(|t| t == "corporate" || t == "individual");
         tracing::info!(domain, name = ?name, phone = phone.is_some(), "alan adından şirket tanımlandı");
         Ok(SiteIdentity { name, phone, account_type, title, text })
@@ -511,7 +526,9 @@ async fn search(web: &WebTools, name: &str, tokens: &[String], notes: &mut Vec<S
     match &result {
         Ok((hits, dropped, others)) => {
             tracing::info!(ms = t.elapsed().as_millis() as u64, hits = hits.len(), dropped, others = others.len(), "araştırma: web araması");
-            if hits.is_empty() {
+            if hits.is_empty() && !crate::websearch::SEARCH_ENGINES_ENABLED {
+                notes.push(format!("Web araması kapalı; \"{exact}\" için site adresi tahmin edilerek denendi, bulunamadı."));
+            } else if hits.is_empty() {
                 notes.push(format!(
                     "Web aramasında \"{exact}\" adını taşıyan sonuç çıkmadı ({dropped} ilgisiz sonuç elendi)."
                 ));
@@ -660,6 +677,13 @@ pub fn page_mentions(title: &str, text: &str, tokens: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn eski_ad_yeni_alan_adina_uymaz() {
+        assert!(name_fits_domain("getir.com", "Getir"));
+        assert!(!name_fits_domain("skool.com", "Getir"));
+        assert!(!name_fits_domain("skool.com", ""));
+    }
 
     fn fits(domain: &str, name: &str) -> bool {
         domain_fits_name(domain, name, &distinctive_tokens(name))

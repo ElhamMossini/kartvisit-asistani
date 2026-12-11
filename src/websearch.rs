@@ -16,6 +16,11 @@ const UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/53
 const MAX_PAGE_BYTES: usize = 1_500_000;
 const MAX_PAGE_CHARS: usize = 8000;
 
+/// Arama motorları (DuckDuckGo, DuckDuckGo Lite, Bing, Wikipedia) açık mı?
+/// Kapalı (kullanıcı kararı, 2026-12-07): şirket modelleri denenirken dış arama motoru kullanılmaz.
+/// Sadece kartvizitteki / şirket adından tahmin edilen sitenin kendisi doğrudan açılır.
+pub const SEARCH_ENGINES_ENABLED: bool = false;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Hit {
     pub title: String,
@@ -28,7 +33,14 @@ pub struct Hit {
 
 pub struct WebTools {
     client: reqwest::Client,
+    /// Engellenen/cevap vermeyen arama motorları: bu zamana kadar atlanır (ör. DuckDuckGo 403 ya da zaman aşımı).
+    cooldown: std::sync::Mutex<std::collections::HashMap<&'static str, tokio::time::Instant>>,
 }
+
+/// Bir arama motoru için bekleme sınırı (eskiden 15 sn: DuckDuckGo takılınca her arama çok uzuyordu).
+const ENGINE_TIMEOUT: Duration = Duration::from_secs(8);
+/// Engelleyen/cevap vermeyen motor bu kadar süre atlanır.
+const ENGINE_COOLDOWN: Duration = Duration::from_secs(600);
 
 impl WebTools {
     pub fn new() -> Result<Self, reqwest::Error> {
@@ -49,23 +61,52 @@ impl WebTools {
             // Güvenlik (SSRF): alan adı yerel/özel bir IP'ye çözülürse (ör. 127.0.0.1.nip.io) bağlanılmaz.
             .dns_resolver(Arc::new(PublicOnlyResolver))
             .build()?;
-        Ok(Self { client })
+        Ok(Self { client, cooldown: Default::default() })
+    }
+
+    /// Bir arama motorunu çağırır: yakın zamanda engellediyse/cevap vermediyse hiç denemez (10 dk),
+    /// 8 sn'de cevap vermezse bırakır; 403/429/zaman aşımında motoru 10 dakikalığına devre dışı bırakır.
+    async fn guarded<F>(&self, engine: &'static str, fut: F) -> Result<Vec<Hit>, String>
+    where
+        F: std::future::Future<Output = Result<Vec<Hit>, String>>,
+    {
+        let now = tokio::time::Instant::now();
+        if let Some(until) = self.cooldown.lock().unwrap_or_else(|e| e.into_inner()).get(engine) {
+            if *until > now {
+                return Err("geçici olarak atlandı (az önce engelledi/cevap vermedi)".into());
+            }
+        }
+        let res = match tokio::time::timeout(ENGINE_TIMEOUT, fut).await {
+            Ok(r) => r,
+            Err(_) => Err("zaman aşımı".into()),
+        };
+        if let Err(e) = &res {
+            if e.contains("zaman aşımı") || e.contains("403") || e.contains("429") {
+                tracing::warn!(engine, error = %e, "arama motoru 10 dakika atlanacak");
+                self.cooldown.lock().unwrap_or_else(|e| e.into_inner()).insert(engine, now + ENGINE_COOLDOWN);
+            }
+        }
+        res
     }
 
     /// Web'de arar. Sırasıyla DuckDuckGo, Bing ve Wikipedia denenir; ilk sonuç veren kullanılır.
+    /// `SEARCH_ENGINES_ENABLED` kapalıyken hiçbir arama motoruna gidilmez, boş liste döner.
     pub async fn search(&self, query: &str) -> Result<Vec<Hit>, String> {
         let query = query.trim();
         if query.is_empty() {
             return Err("boş arama".into());
         }
+        if !SEARCH_ENGINES_ENABLED {
+            return Ok(Vec::new());
+        }
         let mut errors = Vec::new();
 
-        match self.duckduckgo(query).await {
+        match self.guarded("DuckDuckGo", self.duckduckgo(query)).await {
             Ok(h) if !h.is_empty() => return Ok(h),
             Ok(_) => errors.push("DuckDuckGo: sonuç yok".to_owned()),
             Err(e) => errors.push(format!("DuckDuckGo: {e}")),
         }
-        match self.bing(query).await {
+        match self.guarded("Bing", self.bing(query)).await {
             Ok(h) if !h.is_empty() => return Ok(h),
             Ok(_) => errors.push("Bing: sonuç yok".to_owned()),
             Err(e) => errors.push(format!("Bing: {e}")),
@@ -119,7 +160,14 @@ impl WebTools {
         let mut errors: Vec<String> = Vec::new();
         let queries = [quoted, query.to_owned(), format!("{name} web sitesi")];
         for (i, q) in queries.iter().enumerate() {
-            let (a, b, c) = tokio::join!(self.duckduckgo(q), self.ddg_lite(q), self.bing(q));
+            if !SEARCH_ENGINES_ENABLED {
+                break;
+            }
+            let (a, b, c) = tokio::join!(
+                self.guarded("DuckDuckGo", self.duckduckgo(q)),
+                self.guarded("DuckDuckGo Lite", self.ddg_lite(q)),
+                self.guarded("Bing", self.bing(q))
+            );
             for (engine, res) in [("DuckDuckGo", a), ("DuckDuckGo Lite", b), ("Bing", c)] {
                 match res {
                     Ok(hits) => {
@@ -148,7 +196,7 @@ impl WebTools {
         probes.abort_all();
 
         // 4) Hâlâ yoksa Wikipedia.
-        if found.is_empty() {
+        if found.is_empty() && SEARCH_ENGINES_ENABLED {
             for lang in ["tr", "en"] {
                 if let Ok(hits) = self.wikipedia(&name, lang).await {
                     let (kept, rest) = split_hits(hits, &tokens);

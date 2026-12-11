@@ -1,7 +1,7 @@
 //! Vision LLM ajanı: görseli doğrular, şema + sistem promptu ile LLM'e gönderir
 //! ve dönen yanıtı `BusinessCard` olarak doğrular.
 
-use std::{env, time::Duration};
+use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use schemars::gen::SchemaSettings;
@@ -161,7 +161,9 @@ impl AgentError {
     fn is_retryable(&self) -> bool {
         match self {
             AgentError::Upstream { status, .. } => matches!(status, 429 | 500 | 502 | 503 | 504),
-            AgentError::Http(e) => e.is_timeout() || e.is_connect(),
+            // Zaman aşımı tekrar denenmez: model 2 dakika cevap vermediyse tekrar beklemek genelde boşa
+            // (kullanıcı başka model seçsin). Bağlantı hatası (ağ anlık koptu) tekrar denenir.
+            AgentError::Http(e) => e.is_connect(),
             _ => false,
         }
     }
@@ -176,6 +178,7 @@ impl AgentError {
 
 /// Yapılandırma hataları (başlangıçta).
 #[derive(Debug, thiserror::Error)]
+#[allow(dead_code)]
 pub enum ConfigError {
     #[error("ortam değişkeni eksik: {0}")]
     Missing(&'static str),
@@ -202,6 +205,7 @@ pub enum ApiFormat {
 
 /// OpenAI formatında yapılandırılmış çıktı modu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum ResponseFormat {
     JsonSchema,
     JsonObject,
@@ -233,95 +237,6 @@ impl std::fmt::Debug for AgentConfig {
             .field("max_retries", &self.max_retries)
             .finish()
     }
-}
-
-impl AgentConfig {
-    pub fn from_env() -> Result<Self, ConfigError> {
-        let api_key = required("LLM_API_KEY")?;
-        let model = required("LLM_MODEL")?;
-
-        let api_format = match optional("LLM_API_FORMAT").as_deref() {
-            None | Some("openai") => ApiFormat::OpenAi,
-            Some("anthropic") => ApiFormat::Anthropic,
-            Some(other) => {
-                return Err(ConfigError::Invalid {
-                    name: "LLM_API_FORMAT",
-                    value: other.to_owned(),
-                    reason: "'openai' veya 'anthropic' olmalı",
-                })
-            }
-        };
-
-        let default_base = match api_format {
-            ApiFormat::OpenAi => "https://api.openai.com/v1",
-            ApiFormat::Anthropic => "https://api.anthropic.com/v1",
-        };
-        let base_url = optional("LLM_BASE_URL")
-            .unwrap_or_else(|| default_base.to_owned())
-            .trim_end_matches('/')
-            .to_owned();
-
-        let response_format = match optional("LLM_RESPONSE_FORMAT").as_deref() {
-            None | Some("json_schema") => ResponseFormat::JsonSchema,
-            Some("json_object") => ResponseFormat::JsonObject,
-            Some("none") => ResponseFormat::None,
-            Some(other) => {
-                return Err(ConfigError::Invalid {
-                    name: "LLM_RESPONSE_FORMAT",
-                    value: other.to_owned(),
-                    reason: "'json_schema', 'json_object' veya 'none' olmalı",
-                })
-            }
-        };
-
-        let timeout = match optional("LLM_TIMEOUT_SECS") {
-            None => Duration::from_secs(60),
-            Some(v) => v
-                .parse::<u64>()
-                .ok()
-                .filter(|s| *s > 0)
-                .map(Duration::from_secs)
-                .ok_or(ConfigError::Invalid {
-                    name: "LLM_TIMEOUT_SECS",
-                    value: v,
-                    reason: "pozitif bir tam sayı olmalı",
-                })?,
-        };
-
-        let max_retries = match optional("LLM_MAX_RETRIES") {
-            None => 3,
-            Some(v) => v
-                .parse::<u32>()
-                .ok()
-                .filter(|n| *n <= 10)
-                .ok_or(ConfigError::Invalid {
-                    name: "LLM_MAX_RETRIES",
-                    value: v,
-                    reason: "0 ile 10 arasında bir tam sayı olmalı",
-                })?,
-        };
-
-        Ok(Self {
-            api_key,
-            base_url,
-            model,
-            api_format,
-            response_format,
-            timeout,
-            max_retries,
-        })
-    }
-}
-
-fn optional(name: &'static str) -> Option<String> {
-    env::var(name)
-        .ok()
-        .map(|v| v.trim().to_owned())
-        .filter(|v| !v.is_empty())
-}
-
-fn required(name: &'static str) -> Result<String, ConfigError> {
-    optional(name).ok_or(ConfigError::Missing(name))
 }
 
 /// `BusinessCard` için JSON şeması (alt şemalar satır içi, `$schema` anahtarı olmadan).
@@ -584,8 +499,16 @@ pub(crate) fn truncate(s: &str, max_chars: usize) -> String {
 
 /// Model metnini `BusinessCard`'a çevirir. Kurallara rağmen kod bloğu veya
 /// ek metin dönerse, ilk `{` ile son `}` arasını almayı dener.
+/// Bazı modeller (ör. GLM) cevabın başına `<think>…</think>` düşünce bölümü ekleyebilir; onu atar.
+pub fn strip_think(raw: &str) -> &str {
+    match raw.rfind("</think>") {
+        Some(i) => &raw[i + "</think>".len()..],
+        None => raw,
+    }
+}
+
 pub fn parse_business_card(raw: &str) -> Result<BusinessCard, AgentError> {
-    let trimmed = raw.trim();
+    let trimmed = strip_think(raw).trim();
     let candidate = match (trimmed.find('{'), trimmed.rfind('}')) {
         (Some(start), Some(end)) if start < end => &trimmed[start..=end],
         _ => {

@@ -45,7 +45,15 @@ pub struct CrmClient {
     post_timeout: Duration,
     /// Son tam hesap listesi (zaman, hesaplar): 2 dakika geçerli.
     list_cache: std::sync::Mutex<Option<(Instant, Vec<Value>)>>,
+    /// PlusClouds'un yapay zeka servisi (zenginleştirme için). PlusClouds web arayüzünün
+    /// config.json'undaki AI_API_URL ile aynı. .env: PLUSCLOUDS_AI_URL.
+    pub(crate) ai_base_url: String,
+    /// Yedek anahtar: zenginleştirme PLUSCLOUDS_API_KEY ile 401/403 alırsa PC_LLM_API_KEY denenir.
+    pub(crate) ai_alt_key: Option<String>,
 }
+
+/// PlusClouds yapay zeka servisinin varsayılan adresi (web arayüzünün config.json'undan, 2026-12-11).
+const DEFAULT_AI_URL: &str = "https://ai2.plusclouds.com";
 
 /// Bağlantı kurma süresi sınırı.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -81,7 +89,27 @@ impl CrmClient {
             .pool_idle_timeout(Duration::from_secs(90))
             .tcp_keepalive(Duration::from_secs(30))
             .build()?;
-        Ok(Self { api_key, base_url, http, type_cache: std::sync::Mutex::new(None), post_timeout, list_cache: std::sync::Mutex::new(None) })
+        let ai_base_url = std::env::var("PLUSCLOUDS_AI_URL")
+            .ok()
+            .filter(|u| !u.trim().is_empty())
+            .unwrap_or_else(|| DEFAULT_AI_URL.to_owned())
+            .trim()
+            .trim_end_matches('/')
+            .to_owned();
+        let ai_alt_key = std::env::var("PC_LLM_API_KEY")
+            .ok()
+            .map(|k| k.trim().to_owned())
+            .filter(|k| !k.is_empty() && Some(k) != api_key.as_ref());
+        Ok(Self {
+            api_key,
+            base_url,
+            http,
+            type_cache: std::sync::Mutex::new(None),
+            post_timeout,
+            list_cache: std::sync::Mutex::new(None),
+            ai_base_url,
+            ai_alt_key,
+        })
     }
 
     /// Sunucu açılırken bir kez çağrılır: hesap türlerini okur ve PlusClouds bağlantısını ısıtır.
@@ -91,6 +119,16 @@ impl CrmClient {
         let t = Instant::now();
         let _ = self.account_type_id(key, false).await;
         tracing::info!(ms = t.elapsed().as_millis() as u64, "PlusClouds bağlantısı hazırlandı");
+    }
+
+    pub(crate) fn key(&self) -> Option<&str> {
+        self.api_key.as_deref()
+    }
+    pub(crate) fn http(&self) -> &reqwest::Client {
+        &self.http
+    }
+    pub(crate) fn base_url(&self) -> &str {
+        &self.base_url
     }
 
     /// Anahtar .env'de var mı? (Açılışta log'a sadece "var/yok" yazmak için; anahtarın kendisi asla yazılmaz.)
@@ -135,8 +173,10 @@ impl PageFetcher {
         let url = format!("{}{}", self.base_url, path);
         let page_s = page.to_string();
         let mut query: Vec<(&str, &str)> = vec![("paginate", "true"), ("page", &page_s), ("per_page", "100"), ("perPage", "100"), ("limit", "100")];
-        if let Some(s) = search {
+        if let Some(s) = search.filter(|s| !s.trim().is_empty()) {
             query.push(("search", s));
+            // PlusClouds'un kendi hesap seçicisi `?name=` ile arıyor (cloud.plusclouds.com JS, 2026-12-11).
+            query.push(("name", s));
         }
         let mut last_err = String::new();
         for attempt in 1..=2 {
@@ -402,68 +442,111 @@ impl CrmClient {
             req.phone_number = None;
         }
 
-        // f) Ek alanlar (deneysel): sadece dolu olanları ekleriz.
-        let mut full = core.clone();
-        let extras = [
+        // f) Ek alanlar: sadece dolu olanlar.
+        let mut extras = serde_json::Map::new();
+        for (field, value) in [
             ("description", &req.description),
             ("phone_number", &req.phone_number),
             ("domain_name", &req.domain_name),
-        ];
-        for (field, value) in extras {
+        ] {
             if let Some(v) = value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
-                full[field] = json!(v);
-            }
-        }
-        let has_extras = full != core;
-
-        // g) Önce (varsa) ek alanlarla dene.
-        if has_extras && !req.only_core {
-            match self.post_safe(key, &full, &existing, sent_at).await {
-                Ok(c) => {
-                    return Ok(CrmCreateResponse {
-                        id: c.id,
-                        sent: full,
-                        extras_dropped: false,
-                        note: late_note(c.late, "Hesap PlusClouds'ta oluşturuldu (ek alanlar da gönderildi; CRM'de göründüklerini kontrol edin)."),
-                        created_at: c.created_at,
-                        existed: c.existed,
-                        dropped,
-                    })
-                }
-                // 400/422 = "bu veriyi kabul etmiyorum" → hesap oluşmadı, temel alanlarla güvenle tekrar deneyebiliriz.
-                Err(CrmError::Upstream { status: 400 | 422, message, .. }) => {
-                    tracing::warn!("ek alanlar reddedildi, sadece temel alanlarla tekrar deneniyor: {message}");
-                    let c = self.post_safe(key, &core, &existing, sent_at).await?;
-                    return Ok(CrmCreateResponse {
-                        id: c.id,
-                        created_at: c.created_at,
-                        existed: c.existed,
-                        dropped,
-                        sent: core,
-                        extras_dropped: true,
-                        note: format!(
-                            "Hesap oluşturuldu ama ek alanlar (açıklama, telefon, alan adı) kabul edilmedi; \
-                             sadece ad ve tür gönderildi. PlusClouds'un cevabı: {message}"
-                        ),
-                    });
-                }
-                // Başka hatalarda (ör. 500) otomatik tekrar denemiyoruz: hesap belki oluşmuştur,
-                // çift kayıt açmayalım. Tarayıcı kullanıcıya "temel alanlarla tekrar dene" seçeneği sunar.
-                Err(e) => return Err(e),
+                extras.insert(field.to_owned(), json!(v));
             }
         }
 
-        // h) Sadece temel alanlar.
+        // g) Hesabı SADECE temel alanlarla oluştur. Gerçek testlerde (2026-12-05 ve 2026-12-11)
+        //    açıklama/alan adı da POST'a eklenince /leo/crm/accounts 60 sn'de cevap vermedi; temel
+        //    alanlarla ~2 sn. Ek alanlar hemen ardından PATCH ile eklenir (PlusClouds arayüzü de
+        //    açıklamayı böyle günceller).
         let c = self.post_safe(key, &core, &existing, sent_at).await?;
+        let mut sent = core.clone();
+        let mut note = late_note(c.late, "Hesap PlusClouds'ta oluşturuldu.");
+        let mut extras_dropped = false;
+
+        // h) Ek alanları ekle (zaten var olan bir hesabı DEĞİŞTİRMEYİZ).
+        if !extras.is_empty() && !req.only_core {
+            match (&c.id, c.existed) {
+                (Some(id), false) => {
+                    let body = Value::Object(extras.clone());
+                    match self.patch_account_fields(key, id, &body).await {
+                        Ok(stored) => {
+                            let missing: Vec<&str> = extras
+                                .iter()
+                                .filter(|(k, v)| stored[k.as_str()].as_str().map(str::trim) != v.as_str())
+                                .map(|(k, _)| field_label(k))
+                                .collect();
+                            for (k, v) in &extras {
+                                sent[k] = v.clone();
+                            }
+                            if missing.is_empty() {
+                                note = late_note(c.late, "Hesap PlusClouds'ta oluşturuldu; açıklama/telefon/alan adı da eklendi.");
+                            } else {
+                                note = format!(
+                                    "{} Ancak şu alanlar PlusClouds'ta görünmüyor: {}. Hesapta kontrol edin.",
+                                    late_note(c.late, "Hesap PlusClouds'ta oluşturuldu."),
+                                    missing.join(", ")
+                                );
+                            }
+                        }
+                        Err(e) => {
+                            extras_dropped = true;
+                            note = format!(
+                                "{} Ama açıklama/telefon/alan adı eklenemedi ({e}); bunları PlusClouds'ta elle ekleyebilirsiniz.",
+                                late_note(c.late, "Hesap PlusClouds'ta oluşturuldu.")
+                            );
+                        }
+                    }
+                }
+                (Some(_), true) => {
+                    extras_dropped = true;
+                }
+                (None, _) => {}
+            }
+        }
+
         Ok(CrmCreateResponse {
             id: c.id,
             created_at: c.created_at,
             existed: c.existed,
             dropped,
-            sent: core,
-            extras_dropped: false,
-            note: late_note(c.late, "Hesap PlusClouds'ta oluşturuldu."),
+            sent,
+            extras_dropped,
+            note,
         })
+    }
+
+    /// Yeni hesaba ek alanları yazar: `PATCH /crm/accounts/{id}`. PlusClouds'un kaydettiği hesabı döner.
+    async fn patch_account_fields(&self, key: &str, id: &str, body: &Value) -> Result<Value, String> {
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err("geçersiz hesap id'si".into());
+        }
+        let url = format!("{}/crm/accounts/{id}", self.base_url);
+        let t = Instant::now();
+        let resp = self
+            .http
+            .patch(&url)
+            .bearer_auth(key)
+            .header("Accept", "application/json")
+            .json(body)
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await;
+        let fields: Vec<&str> = body.as_object().map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
+        let resp = match resp {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(ms = t.elapsed().as_millis() as u64, "ek alanlar eklenemedi (PATCH): {}", error_chain(&e));
+                return Err(if e.is_timeout() { "zaman aşımı".into() } else { "bağlantı hatası".into() });
+            }
+        };
+        let status = resp.status().as_u16();
+        let text = resp.text().await.unwrap_or_default();
+        tracing::info!(ms = t.elapsed().as_millis() as u64, status, fields = ?fields, "adım: ek alanları ekleme (PATCH)");
+        if !(200..300).contains(&status) {
+            return Err(format!("HTTP {status}: {}", error_message(&text)));
+        }
+        let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        Ok(if json["data"].is_object() { json["data"].clone() } else { json })
     }
 
     /// POST'u gönderir; zaman aşımı olursa KÖRÜ KÖRÜNE tekrar göndermez (hesap oluşmuş olabilir,
@@ -481,7 +564,7 @@ impl CrmClient {
                 // Göndermeden önce zaten var olan hesapları sayma: sadece YENİ bir id kabul edilir.
                 match self.find_new_by_name(key, name, existing).await {
                     Some(id) => Ok(Created { id: Some(id), created_at: None, late: true, existed: false }),
-                    None => Err(CrmError::Timeout { extras_were_sent: body.as_object().is_some_and(|o| o.len() > 3) }),
+                    None => Err(CrmError::Timeout { extras_were_sent: false }),
                 }
             }
             Ok(mut c) => {
@@ -641,7 +724,7 @@ impl CrmClient {
     /// PlusClouds'a tek bir `POST /leo/crm/accounts` isteği atar. Başarılıysa yeni hesabın id'sini döner.
     async fn post_account(&self, key: &str, body: &Value) -> Result<Created, CrmError> {
         let url = format!("{}/leo/crm/accounts", self.base_url);
-        let has_extras = body.as_object().is_some_and(|o| o.len() > 3);
+        let has_extras = ["description", "phone_number", "domain_name"].iter().any(|k| body.get(*k).is_some());
         // Teşhis için: hangi alanlar, kaç bayt gidiyor (anahtar ASLA yazılmaz).
         let fields: Vec<&str> = body.as_object().map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
         let bytes = serde_json::to_vec(body).map_or(0, |b| b.len());
@@ -741,7 +824,7 @@ impl CrmClient {
 }
 
 /// reqwest hatasını alt sebepleriyle birlikte tek satır yapar (ör. "error sending request: connection reset").
-fn error_chain(e: &reqwest::Error) -> String {
+pub(crate) fn error_chain(e: &reqwest::Error) -> String {
     let mut out = e.to_string();
     let mut src = std::error::Error::source(e);
     while let Some(s) = src {
@@ -750,6 +833,16 @@ fn error_chain(e: &reqwest::Error) -> String {
         src = s.source();
     }
     out
+}
+
+/// Alan adlarının Türkçesi (kullanıcı mesajları için).
+fn field_label(k: &str) -> &'static str {
+    match k {
+        "description" => "açıklama",
+        "phone_number" => "telefon",
+        "domain_name" => "alan adı",
+        _ => "diğer",
+    }
 }
 
 /// Cevap geç geldiyse nota bunu ekler.
@@ -772,7 +865,7 @@ struct Created {
 }
 
 /// Şu anki zaman (Unix saniyesi).
-fn unix_now() -> i64 {
+pub(crate) fn unix_now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64)
@@ -1055,7 +1148,7 @@ pub fn phone_problem(phone: &str) -> Option<String> {
 
 /// PlusClouds'un hata gövdesinden okunabilir mesajı çıkarır.
 /// Genelde `{"message": "...", "errors": {"alan": ["..."]}}` şeklindedir.
-fn error_message(body: &str) -> String {
+pub(crate) fn error_message(body: &str) -> String {
     let Ok(json) = serde_json::from_str::<Value>(body) else {
         // JSON değilse ham metnin başını göster.
         let t = body.trim();
@@ -1081,6 +1174,514 @@ fn error_message(body: &str) -> String {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 5) Fırsat (opportunity) oluşturma
+// ---------------------------------------------------------------------------
+//
+// PlusClouds'un kendi "Create Opportunity" formu `POST /crm/opportunities` isteği atıyor
+// (kullanıcı tarayıcının Network sekmesinden yakaladı ve curl ile denedi, 2026-12-07):
+//   {name, crm_account_id, opportunity_stage, type, description, source, deadline, income, probability, tags}
+// "Deal Size (USD)" alanı API'de `income` adıyla gidiyor. Tarih "YYYY-AA-GG".
+
+/// Aşama değerleri. "lead" doğrulandı; diğerleri PlusClouds ekranındaki adlardan türetildi.
+pub const OPP_STAGES: &[&str] = &["lead", "qualification", "value_proposition", "proposal", "won", "lost"];
+/// Tür değerleri. "sales" doğrulandı; "business_development" ekrandaki addan türetildi.
+pub const OPP_TYPES: &[&str] = &["sales", "business_development"];
+
+/// Tarayıcının `POST /api/crm/opportunity` ile gönderdiği JSON.
+#[derive(Debug, Deserialize)]
+pub struct OppCreateRequest {
+    /// Fırsatın bağlanacağı PlusClouds hesabının id'si (zorunlu).
+    pub crm_account_id: String,
+    /// Fırsat adı (zorunlu).
+    pub name: String,
+    /// Hesabın adı (sadece hesabı listede hızlı bulmak için; PlusClouds'a gönderilmez).
+    #[serde(default)]
+    pub account_name: Option<String>,
+    #[serde(default)]
+    pub stage: Option<String>,
+    #[serde(default, rename = "type")]
+    pub opp_type: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    /// "YYYY-AA-GG"
+    #[serde(default)]
+    pub deadline: Option<String>,
+    /// Tahmini tutar (USD).
+    #[serde(default)]
+    pub income: Option<f64>,
+    /// Olasılık (0-100).
+    #[serde(default)]
+    pub probability: Option<f64>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
+/// Başarılı olunca tarayıcıya dönen JSON.
+#[derive(Debug, Serialize)]
+pub struct OppCreateResponse {
+    /// PlusClouds'taki yeni fırsatın id'si.
+    pub id: Option<String>,
+    /// Fırsatın bağlandığı hesap (sayfada "PlusClouds'ta aç" linki için).
+    pub crm_account_id: String,
+    /// PlusClouds'a gönderilen alanlar.
+    pub sent: Value,
+    /// Fırsat hesaba gerçekten bağlandı mı? `Some(true)`: PlusClouds'un kaydında hesap id'si var;
+    /// `Some(false)`: kayıtta hesap yok (bağlanamadı); `None`: kontrol edilemedi.
+    pub linked: Option<bool>,
+}
+
+/// PlusClouds'un fırsat kaydındaki hesap id'si (alan adı sürümden sürüme değişebildiği için birkaç yere bakar).
+pub fn opp_account_of(v: &Value) -> Option<String> {
+    let d = if v["data"].is_object() { &v["data"] } else { v };
+    d["crm_account_id"]
+        .as_str()
+        .or_else(|| d["crm_account"]["id"].as_str())
+        .or_else(|| d["crm_account"].as_str())
+        .or_else(|| d["account_id"].as_str())
+        .or_else(|| d["account"]["id"].as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+/// "2027-1-5", "2027-01-05T00:00" gibi girdileri "2027-01-05" yapar; geçersizse `None`.
+pub fn clean_date(d: &str) -> Option<String> {
+    let d = d.trim();
+    let head = d.split(['T', ' ']).next().unwrap_or("");
+    let parts: Vec<&str> = head.split('-').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let y: u32 = parts[0].parse().ok()?;
+    let m: u32 = parts[1].parse().ok()?;
+    let day: u32 = parts[2].parse().ok()?;
+    if !(2000..=2100).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&day) {
+        return None;
+    }
+    Some(format!("{y:04}-{m:02}-{day:02}"))
+}
+
+/// Fırsat isteğini doğrular ve PlusClouds'a gidecek JSON'u kurar.
+pub fn build_opportunity(req: &OppCreateRequest) -> Result<Value, String> {
+    let account = req.crm_account_id.trim();
+    let id_ok = (8..=64).contains(&account.len()) && account.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if !id_ok {
+        return Err("Hesap seçilmedi. Önce fırsatın hangi hesaba ait olduğunu seçin.".into());
+    }
+    let name: String = req.name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return Err("Fırsat adı boş olamaz.".into());
+    }
+    if name.chars().count() > 200 {
+        return Err("Fırsat adı çok uzun (en fazla 200 karakter).".into());
+    }
+    let stage = req.stage.as_deref().map(str::trim).filter(|s| !s.is_empty()).unwrap_or("lead").to_lowercase();
+    if !OPP_STAGES.contains(&stage.as_str()) {
+        return Err(format!("Geçersiz aşama: {stage}"));
+    }
+    let typ = req.opp_type.as_deref().map(str::trim).filter(|s| !s.is_empty()).unwrap_or("sales").to_lowercase();
+    if !OPP_TYPES.contains(&typ.as_str()) {
+        return Err(format!("Geçersiz tür: {typ}"));
+    }
+    let mut body = json!({
+        "name": name,
+        "crm_account_id": account,
+        "opportunity_stage": stage,
+        "type": typ,
+    });
+    for (field, value, max) in [("description", &req.description, 5000), ("source", &req.source, 200)] {
+        if let Some(v) = value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            body[field] = json!(v.chars().take(max).collect::<String>());
+        }
+    }
+    if let Some(d) = req.deadline.as_deref().filter(|d| !d.trim().is_empty()) {
+        body["deadline"] = json!(clean_date(d).ok_or_else(|| format!("Son tarih anlaşılamadı: {d} (YYYY-AA-GG olmalı)"))?);
+    }
+    if let Some(i) = req.income {
+        if !i.is_finite() || i < 0.0 {
+            return Err("Tutar 0 veya daha büyük olmalı.".into());
+        }
+        body["income"] = if i.fract() == 0.0 { json!(i as u64) } else { json!((i * 100.0).round() / 100.0) };
+    }
+    if let Some(p) = req.probability {
+        if !p.is_finite() || !(0.0..=100.0).contains(&p) {
+            return Err("Olasılık 0 ile 100 arasında olmalı.".into());
+        }
+        body["probability"] = json!(p.round() as u64);
+    }
+    let tags = clean_tags(&req.tags);
+    if !tags.is_empty() {
+        body["tags"] = json!(tags);
+    }
+    Ok(body)
+}
+
+/// Hesap arama sonucu (fırsat formundaki "Hesap" kutusu için).
+#[derive(Debug, Serialize)]
+pub struct AccountHit {
+    pub id: String,
+    pub name: String,
+    /// 1.0 = ad aranan kelimeyi içeriyor; daha azı = benzer (konuşma tanıma hatası olabilir).
+    pub score: f32,
+    /// `true`: adı birebir içermiyor, sadece benziyor ("Bunu mu demek istediniz?").
+    pub fuzzy: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AccountSearchResponse {
+    pub items: Vec<AccountHit>,
+    /// `false`: hesapların hepsine bakılamadı, aranan hesap listede olmayabilir.
+    pub complete: bool,
+    pub error: Option<String>,
+    /// Birebir eşleşme yokken TEK ve çok güçlü bir benzer hesap varsa onun id'si
+    /// (ör. sesli "Softo Diff IQ" → "softodeviq").
+    pub best: Option<String>,
+}
+
+// ---- Benzer ad eşleştirme (konuşma tanıma hataları için) ----
+
+/// Sesçe iskelet: v/w→f, q→k, y→i, ünlüler tek sese, tekrarlanan harfler teke.
+/// "softodeviq" ve "Softo Diff IQ" aynı iskeleti verir: "saftadafak".
+fn skeleton(s: &str) -> String {
+    let mut out = String::new();
+    for c in normalize(s).chars() {
+        let c = match c {
+            'v' | 'w' => 'f',
+            'q' => 'k',
+            'a' | 'e' | 'i' | 'o' | 'u' | 'y' => 'a',
+            other => other,
+        };
+        if !out.ends_with(c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut cur = vec![i + 1; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            cur[j + 1] = (prev[j] + usize::from(ca != *cb)).min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+fn similarity(a: &str, b: &str) -> f32 {
+    let max = a.chars().count().max(b.chars().count());
+    if max == 0 {
+        return 0.0;
+    }
+    1.0 - levenshtein(a, b) as f32 / max as f32
+}
+
+/// Aranan ad ile hesap adı ne kadar benziyor (0-1)? Hesap adının ilk 1, 2, 3... kelimesiyle de
+/// karşılaştırır ("Softodeviq Bilişim A.Ş." ↔ "softodeviq").
+pub fn name_score(query: &str, name: &str) -> f32 {
+    let q = normalize(query);
+    if q.len() < 3 {
+        return 0.0;
+    }
+    let qs = skeleton(query);
+    let words: Vec<&str> = name.split_whitespace().collect();
+    let mut best = 0.0f32;
+    for k in 1..=words.len().max(1) {
+        let part = if words.is_empty() { name.to_owned() } else { words[..k.min(words.len())].join(" ") };
+        let n = normalize(&part);
+        if n.len() < 2 {
+            continue;
+        }
+        let s1 = similarity(&q, &n);
+        let sk = skeleton(&part);
+        // İskelet çok kısaysa (ör. "ab") rastgele eşleşir: en az 4 ses.
+        let s2 = if qs.len() >= 4 && sk.len() >= 4 { similarity(&qs, &sk) * 0.95 } else { 0.0 };
+        best = best.max(s1).max(s2);
+    }
+    best
+}
+
+/// Birebir bulunmayınca listeden en benzer hesapları seçer. Dönüş: (adaylar, tek güçlü aday id'si).
+pub fn fuzzy_hits(query: &str, items: &[Value]) -> (Vec<AccountHit>, Option<String>) {
+    let mut scored: Vec<AccountHit> = items
+        .iter()
+        .filter_map(|a| {
+            let name = account_name(a)?;
+            let score = name_score(query, name);
+            if score < 0.6 {
+                return None;
+            }
+            Some(AccountHit { id: account_id(a)?, name: name.to_owned(), score, fuzzy: true })
+        })
+        .collect();
+    scored.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    scored.dedup_by(|a, b| a.id == b.id);
+    scored.truncate(5);
+    let best = match scored.as_slice() {
+        [top, rest @ ..] if top.score >= 0.85 && rest.first().is_none_or(|s| s.score < top.score - 0.08) => Some(top.id.clone()),
+        _ => None,
+    };
+    (scored, best)
+}
+
+/// Cümlede geçen ve hafızadaki hesap listesindeki bir hesaba çok benzeyen kelime grupları için
+/// doğru yazımları döner (konuşma düzeltmesine ipucu). Ağ isteği yapmaz.
+pub fn names_in_text(text: &str, items: &[Value]) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut found: Vec<String> = Vec::new();
+    for a in items {
+        let Some(name) = account_name(a) else { continue };
+        let first = name.split_whitespace().next().unwrap_or("");
+        if normalize(first).len() < 4 {
+            continue;
+        }
+        'win: for len in 1..=3 {
+            for w in words.windows(len) {
+                if name_score(&w.join(" "), name) >= 0.85 {
+                    if !found.iter().any(|f| f == name) {
+                        found.push(name.to_owned());
+                    }
+                    break 'win;
+                }
+            }
+        }
+        if found.len() >= 8 {
+            break;
+        }
+    }
+    found
+}
+
+impl CrmClient {
+    /// Hafızadaki (en çok 2 dk eski) hesap listesinden metinde geçen hesap adları. Liste yoksa
+    /// arka planda okunur (bir sonraki konuşmaya yetişir) ve boş döner.
+    pub fn known_names_in(self: &std::sync::Arc<Self>, text: &str) -> Vec<String> {
+        if let Some(list) = self.cached_full_list() {
+            return names_in_text(text, &list.items);
+        }
+        if let Some(key) = self.api_key.clone() {
+            let me = self.clone();
+            tokio::spawn(async move {
+                let _ = me.list_accounts(&key, "").await;
+            });
+        }
+        Vec::new()
+    }
+
+    /// Fırsatı PlusClouds'ta oluşturur. Zaman aşımında tekrar GÖNDERMEZ (çift kayıt olmasın).
+    pub async fn create_opportunity(&self, req: OppCreateRequest) -> Result<OppCreateResponse, CrmError> {
+        let key = self.api_key.as_deref().ok_or(CrmError::NotConfigured)?;
+        let mut body = build_opportunity(&req).map_err(CrmError::BadRequest)?;
+        // Hesap oluşturma (/leo/crm/accounts) IAM hesabının id'sini döner; fırsat ise CRM hesabının id'sini
+        // ister (PlusClouds bilmediği id'yi sessizce null yapar → fırsat hesaba bağlanmaz). Doğru id'yi bul.
+        let account = self.resolve_crm_account_id(key, req.crm_account_id.trim(), req.account_name.as_deref()).await;
+        body["crm_account_id"] = json!(account);
+        let url = format!("{}/crm/opportunities", self.base_url);
+        let t = Instant::now();
+        let resp = self
+            .http
+            .post(&url)
+            .timeout(self.post_timeout)
+            .bearer_auth(key)
+            .header("Accept", "application/json")
+            .json(&body)
+            .send()
+            .await;
+        tracing::info!(ms = t.elapsed().as_millis() as u64, "adım: fırsat oluşturma (POST)");
+        let resp = match resp {
+            Ok(r) => r,
+            Err(e) if e.is_timeout() => {
+                return Err(CrmError::Network(
+                    "PlusClouds zamanında cevap vermedi. Fırsat yine de oluşmuş olabilir: tekrar göndermeden önce \
+                     PlusClouds'ta Opportunities sayfasına bakın."
+                        .into(),
+                ))
+            }
+            Err(e) => return Err(CrmError::Network(error_chain(&e))),
+        };
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(CrmError::Upstream { status: status.as_u16(), message: error_message(&text), extras_were_sent: false });
+        }
+        let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        let id = json["data"]["id"].as_str().or_else(|| json["id"].as_str()).map(str::to_owned);
+        let linked = match &id {
+            Some(opp_id) => self.verify_opp_link(key, opp_id, &account, &json).await,
+            None => None,
+        };
+        // Link için tarayıcının bildiği id kalır (Müşteriler sayfası onu açar).
+        Ok(OppCreateResponse { id, crm_account_id: req.crm_account_id.trim().to_owned(), sent: body, linked })
+    }
+
+    /// Verilen id'yi CRM hesap id'sine çevirir. PlusClouds'ta iki id var: IAM hesabı (`/leo/crm/accounts`
+    /// cevabı, Müşteriler sayfasının linki) ve CRM hesabı (`accounts-perspective` listesindeki `id`;
+    /// fırsatın `crm_account_id`'si bu). Listede `id` eşleşirse aynen, `iam_account_id` eşleşirse o satırın
+    /// `id`'si kullanılır. Bulunamazsa verilen id aynen döner (sonra bağlantı kontrolü uyarır).
+    async fn resolve_crm_account_id(&self, key: &str, id: &str, name: Option<&str>) -> String {
+        let pick = |items: &[Value]| -> Option<String> {
+            if items.iter().any(|a| account_id(a).as_deref() == Some(id)) {
+                return Some(id.to_owned());
+            }
+            items.iter().find(|a| a["iam_account_id"].as_str() == Some(id)).and_then(account_id)
+        };
+        // 1) Ada göre (hızlı) — sonra gerekirse tam liste.
+        let name = name.map(str::trim).filter(|n| n.len() >= 2).unwrap_or("");
+        for attempt in 0..2 {
+            if attempt == 1 {
+                self.forget_list();   // yeni açılan hesap eski listede olmayabilir
+            }
+            match self.list_accounts(key, name).await {
+                Ok(list) => {
+                    if let Some(found) = pick(&list.items) {
+                        if found != id {
+                            tracing::info!(iam = id, crm = %found, "fırsat: IAM hesap id'si CRM hesap id'sine çevrildi");
+                        } else {
+                            tracing::info!("fırsat: hesap id'si CRM listesinde doğrulandı");
+                        }
+                        return found;
+                    }
+                    let fields: Vec<String> = list.items.first().and_then(|a| a.as_object()).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+                    tracing::warn!(count = list.items.len(), complete = list.complete, fields = ?fields, "fırsat: hesap id'si listede bulunamadı");
+                }
+                Err(e) => tracing::warn!("fırsat: hesap listesi okunamadı: {e}"),
+            }
+        }
+        // 2) Doğrudan filtre (PlusClouds sütun filtresi; çalışmazsa sonuç süzülür).
+        for path in ACCOUNT_LIST_PATHS {
+            let url = format!("{}{}", self.base_url, path);
+            let r = self
+                .http
+                .get(&url)
+                .timeout(GET_TIMEOUT)
+                .bearer_auth(key)
+                .header("Accept", "application/json")
+                .query(&[("iam_account_id", id), ("iamAccountId", id)])
+                .send()
+                .await;
+            if let Ok(r) = r {
+                if r.status().is_success() {
+                    let json: Value = r.json().await.unwrap_or(Value::Null);
+                    let items = json["data"].as_array().cloned().unwrap_or_default();
+                    if let Some(found) = pick(&items) {
+                        tracing::info!(path, crm = %found, "fırsat: CRM hesap id'si filtreyle bulundu");
+                        return found;
+                    }
+                }
+            }
+        }
+        tracing::warn!(id, "fırsat: CRM hesap id'si bulunamadı, verilen id kullanılıyor");
+        id.to_owned()
+    }
+
+    /// Fırsatın hesaba bağlandığını doğrular. Önce POST cevabına, sonra `GET /crm/opportunities/{id}`'ye bakar.
+    /// Bağlı değilse bir kez `PATCH /crm/opportunities/{id}` ile `crm_account_id` yazmayı dener (yeni fırsat
+    /// hiçbir şey kaybetmez) ve tekrar bakar. Yeni kayıt oluşturmaz.
+    async fn verify_opp_link(&self, key: &str, opp_id: &str, account: &str, created: &Value) -> Option<bool> {
+        if opp_id.is_empty() || !opp_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return None;
+        }
+        if opp_account_of(created).as_deref() == Some(account) {
+            tracing::info!("fırsat hesaba bağlı (POST cevabı)");
+            return Some(true);
+        }
+        let url = format!("{}/crm/opportunities/{opp_id}", self.base_url);
+        let fetch = || async {
+            let r = self.http.get(&url).timeout(GET_TIMEOUT).bearer_auth(key).header("Accept", "application/json").send().await.ok()?;
+            let status = r.status().as_u16();
+            let text = r.text().await.unwrap_or_default();
+            tracing::info!(status, "fırsat bağlantı kontrolü (GET)");
+            if !(200..300).contains(&status) {
+                return None;
+            }
+            Some(serde_json::from_str::<Value>(&text).unwrap_or(Value::Null))
+        };
+        let first = fetch().await;
+        match first.as_ref().map(opp_account_of) {
+            Some(Some(a)) if a == account => return Some(true),
+            Some(Some(other)) => {
+                tracing::warn!(other, "fırsat başka bir hesaba bağlı görünüyor");
+                return Some(false);
+            }
+            _ => {}
+        }
+        // Hesap boş görünüyor: bir kez PATCH ile bağlamayı dene.
+        let t = Instant::now();
+        let patched = self
+            .http
+            .patch(&url)
+            .timeout(Duration::from_secs(30))
+            .bearer_auth(key)
+            .header("Accept", "application/json")
+            .json(&json!({ "crm_account_id": account }))
+            .send()
+            .await;
+        let (status, text) = match patched {
+            Ok(r) => (r.status().as_u16(), r.text().await.unwrap_or_default()),
+            Err(e) => {
+                tracing::warn!("fırsat hesaba bağlanamadı (PATCH): {}", error_chain(&e));
+                return if first.is_some() { Some(false) } else { None };
+            }
+        };
+        tracing::info!(ms = t.elapsed().as_millis() as u64, status, "adım: fırsatı hesaba bağlama (PATCH)");
+        if (200..300).contains(&status) {
+            let pj: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            if opp_account_of(&pj).as_deref() == Some(account) {
+                return Some(true);
+            }
+        }
+        match fetch().await.as_ref().map(opp_account_of) {
+            Some(Some(a)) => Some(a == account),
+            Some(None) => Some(false),
+            None => if first.is_some() { Some(false) } else { None },
+        }
+    }
+
+    /// Hesapları adla arar (fırsat formunda hesap seçmek için). Sadece okur.
+    pub async fn search_accounts(&self, q: &str) -> AccountSearchResponse {
+        let Some(key) = self.api_key.as_deref() else {
+            return AccountSearchResponse { items: vec![], complete: false, error: Some("PlusClouds anahtarı ayarlı değil.".into()), best: None };
+        };
+        let needle = normalize(q);
+        if needle.len() < 2 {
+            return AccountSearchResponse { items: vec![], complete: true, error: None, best: None };
+        }
+        match self.list_accounts(key, q.trim()).await {
+            Ok(list) => {
+                let mut items: Vec<(bool, AccountHit)> = list
+                    .items
+                    .iter()
+                    .filter_map(|a| {
+                        let name = account_name(a)?;
+                        let n = normalize(name);
+                        if !n.contains(&needle) {
+                            return None;
+                        }
+                        Some((n.starts_with(&needle), AccountHit { id: account_id(a)?, name: name.to_owned(), score: 1.0, fuzzy: false }))
+                    })
+                    .collect();
+                // Önce adı aranan kelimeyle başlayanlar.
+                items.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.name.len().cmp(&b.1.name.len())));
+                items.dedup_by(|a, b| a.1.id == b.1.id);
+                if items.is_empty() {
+                    // Birebir yok: konuşma tanıma adı farklı yazmış olabilir → benzer adlar.
+                    let (hits, best) = fuzzy_hits(q, &list.items);
+                    tracing::info!(q, count = hits.len(), strong = best.is_some(), top = ?hits.first().map(|h| (&h.name, h.score)), "hesap araması: benzer adlar");
+                    return AccountSearchResponse { items: hits, complete: list.complete, error: None, best };
+                }
+                AccountSearchResponse { items: items.into_iter().take(15).map(|x| x.1).collect(), complete: list.complete, error: None, best: None }
+            }
+            Err(e) => AccountSearchResponse { items: vec![], complete: false, error: Some(e), best: None },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1092,6 +1693,73 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn firsat_govdesi_kurulur() {
+        let req = OppCreateRequest {
+            crm_account_id: "546a574b-c7c0-4cc4-96a2-f50f52453cc3".into(),
+            name: "  Mercure   20 sunucu ".into(),
+            account_name: None,
+            stage: Some("Proposal".into()),
+            opp_type: None,
+            description: Some("açıklama".into()),
+            source: Some(" ".into()),
+            deadline: Some("2027-1-5".into()),
+            income: Some(50000.0),
+            probability: Some(70.4),
+            tags: vec!["Otel".into(), "otel".into()],
+        };
+        let b = build_opportunity(&req).unwrap();
+        assert_eq!(b["name"], "Mercure 20 sunucu");
+        assert_eq!(b["opportunity_stage"], "proposal");
+        assert_eq!(b["type"], "sales");
+        assert_eq!(b["deadline"], "2027-01-05");
+        assert_eq!(b["income"], 50000);
+        assert_eq!(b["probability"], 70);
+        assert_eq!(b["tags"], json!(["Otel"]));
+        assert!(b.get("source").is_none());
+    }
+
+    #[test]
+    fn konusma_hatali_ad_eslesir() {
+        let items = vec![
+            json!({"id": "a1", "name": "softodeviq"}),
+            json!({"id": "a2", "name": "Bilvera Software"}),
+            json!({"id": "a3", "name": "Mercure Hotel Ankara"}),
+            json!({"id": "a4", "name": "Soft Medya"}),
+        ];
+        let (hits, best) = fuzzy_hits("Softo Diff IQ", &items);
+        assert_eq!(best.as_deref(), Some("a1"));
+        assert_eq!(hits[0].name, "softodeviq");
+        assert!(fuzzy_hits("Bil vera", &items).1.as_deref() == Some("a2"));
+        // Alakasız ad güçlü eşleşme vermez.
+        assert!(fuzzy_hits("Getir", &items).1.is_none());
+        assert_eq!(names_in_text("Softo Diff IQ ile konuştum", &items), vec!["softodeviq".to_owned()]);
+    }
+
+    #[test]
+    fn firsat_hesap_id_okunur() {
+        assert_eq!(opp_account_of(&json!({"data": {"crm_account_id": "abc-1"}})).as_deref(), Some("abc-1"));
+        assert_eq!(opp_account_of(&json!({"crm_account": {"id": "abc-2"}})).as_deref(), Some("abc-2"));
+        assert_eq!(opp_account_of(&json!({"data": {"crm_account_id": null}})), None);
+        assert_eq!(opp_account_of(&json!({"data": {"crm_account_id": ""}})), None);
+    }
+
+    #[test]
+    fn firsat_hatalari_yakalanir() {
+        let base = || OppCreateRequest {
+            crm_account_id: "546a574b-c7c0-4cc4-96a2-f50f52453cc3".into(),
+            name: "X".into(), account_name: None, stage: None, opp_type: None, description: None, source: None,
+            deadline: None, income: None, probability: None, tags: vec![],
+        };
+        assert!(build_opportunity(&OppCreateRequest { crm_account_id: "".into(), ..base() }).is_err());
+        assert!(build_opportunity(&OppCreateRequest { name: " ".into(), ..base() }).is_err());
+        assert!(build_opportunity(&OppCreateRequest { stage: Some("kazanıldı".into()), ..base() }).is_err());
+        assert!(build_opportunity(&OppCreateRequest { probability: Some(150.0), ..base() }).is_err());
+        assert!(build_opportunity(&OppCreateRequest { income: Some(-1.0), ..base() }).is_err());
+        assert!(build_opportunity(&OppCreateRequest { deadline: Some("ay sonu".into()), ..base() }).is_err());
+        assert_eq!(clean_date("2027-03-13T00:00:00Z").as_deref(), Some("2027-03-13"));
+    }
 
     #[test]
     fn hata_mesaji_laravel_bicimi() {
@@ -1152,6 +1820,7 @@ mod tests {
         assert!(phone_problem("+1 800 123 4567").is_some());
         assert!(phone_problem("+1 (212) 555-0123").is_some());
         assert!(phone_problem("0000000").is_some());
+        assert!(phone_problem("+90 555 000 00 00").is_some());
         assert!(phone_problem("12345").is_some());
         assert!(phone_problem("+90 532 418 27 93").is_none());
         assert!(phone_problem("+90 (216) 444 7 587").is_none());

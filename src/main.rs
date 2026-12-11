@@ -3,9 +3,12 @@
 mod agent;
 mod chat;
 mod crm;
+mod enrich;
 mod guard;
+mod llm;
 mod research;
 mod models;
+mod verify;
 mod websearch;
 
 use std::{net::SocketAddr, sync::Arc};
@@ -20,9 +23,12 @@ use axum::{
 use tracing_subscriber::EnvFilter;
 
 use crate::{
-    agent::{AgentConfig, AgentError, CardAgent, CardImage},
+    agent::{AgentError, CardAgent, CardImage},
     chat::{ChatAudio, ChatRequest, ChatResponse, HistoryItem},
-    crm::{CrmCheckRequest, CrmCheckResponse, CrmClient, CrmCreateRequest, CrmCreateResponse, CrmError},
+    crm::{
+        AccountSearchResponse, CrmCheckRequest, CrmCheckResponse, CrmClient, CrmCreateRequest, CrmCreateResponse, CrmError,
+        OppCreateRequest, OppCreateResponse,
+    },
     models::TranscribeResponse,
     models::{BusinessCard, ErrorResponse, HealthResponse},
 };
@@ -99,11 +105,11 @@ impl AppError {
         match self {
             AppError::Agent(AgentError::Upstream { status, body, .. }) => {
                 let hint = match status {
-                    429 => "LLM sağlayıcısının istek sınırına ulaşıldı (ücretsiz kotada sık olur). Bir-iki dakika bekleyip tekrar deneyin.",
-                    503 => "LLM modeli şu an çok yoğun. Birkaç kez otomatik denendi ama olmadı; biraz sonra tekrar deneyin.",
-                    401 | 403 => "LLM API anahtarı geçersiz veya yetkisiz. .env dosyasındaki LLM_API_KEY değerini kontrol edin.",
-                    404 => "LLM endpoint'i veya model bulunamadı. .env dosyasındaki LLM_BASE_URL ve LLM_MODEL değerlerini kontrol edin.",
-                    _ => "LLM sağlayıcısı hata döndürdü.",
+                    429 => "GLM 5.3 Flash istek sınırına ulaşıldı. Bir-iki dakika bekleyip tekrar deneyin.",
+                    503 => "GLM 5.3 Flash şu an çok yoğun. Birkaç kez otomatik denendi ama olmadı; biraz sonra tekrar deneyin.",
+                    401 | 403 => "GLM 5.3 Flash anahtarı geçersiz veya yetkisiz. .env dosyasındaki PC_LLM_API_KEY değerini kontrol edin.",
+                    404 => "GLM 5.3 Flash adresi bulunamadı. .env dosyasındaki PC_LLM_BASE_URL değerini kontrol edin.",
+                    _ => "GLM 5.3 Flash (PlusClouds) hata döndürdü.",
                 };
                 match provider_message(body) {
                     Some(detail) => format!("{hint} (HTTP {status}: {detail})"),
@@ -111,7 +117,7 @@ impl AppError {
                 }
             }
             AppError::Agent(AgentError::Http(e)) if e.is_timeout() => {
-                "LLM zamanında yanıt vermedi. Tekrar deneyin.".to_owned()
+                "Model 2 dakika içinde cevap vermedi; şu an kapalı ya da çok yoğun olabilir. Model kutusundan başka bir model seçip tekrar deneyin.".to_owned()
             }
             AppError::Agent(AgentError::Http(_)) => {
                 "LLM sağlayıcısına bağlanılamadı. İnternet bağlantısını ve LLM_BASE_URL değerini kontrol edin.".to_owned()
@@ -200,12 +206,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         )
         .init();
 
-    let config = AgentConfig::from_env()?;
+    let config = llm::config_from_env().map_err(|e| {
+        format!("{e}. GLM 5.3 Flash için .env dosyasına PC_LLM_API_KEY=... satırı gerekli.")
+    })?;
     tracing::info!(
         model = %config.model,
         base_url = %config.base_url,
         format = ?config.api_format,
-        "LLM yapılandırması yüklendi"
+        "tek model: her iş GLM 5.3 Flash ile yapılacak (Gemini kapalı)"
     );
     let agent = CardAgent::new(config)?;
     // PlusClouds ayarları: anahtarın kendisini değil, sadece var olup olmadığını log'a yazarız.
@@ -215,8 +223,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         tracing::info!("PLUSCLOUDS_API_KEY yok: \"CRM'e gönder\" butonu uyarı gösterecek");
     }
+    let agent = Arc::new(agent);
     let state = AppState {
-        agent: Arc::new(agent),
+        agent,
         crm: Arc::new(crm),
         in_flight: Arc::default(),
     };
@@ -259,8 +268,15 @@ fn build_app(state: AppState) -> Router {
         .route("/api/crm/create", post(crm_create))
         // Onay penceresi açılırken: aynı hesap var mı, alan adı/telefon güvenilir mi? (sadece okur)
         .route("/api/crm/check", post(crm_check))
+        // Hesap oluştuktan sonra "yapay zeka ile zenginleştir" (PlusClouds'un Enrich with AI adımları)
+        .route("/api/crm/enrich", post(crm_enrich))
         // Kart okununca: resmi siteyi bul/doğrula ve şirket açıklaması yaz (sadece okur, hiçbir yere göndermez)
         .route("/api/research", post(research))
+        // Fırsat: PlusClouds'ta hesaba bağlı fırsat oluşturur (sadece kullanıcı isteyince çağrılır).
+        .route("/api/crm/opportunity", post(crm_opportunity))
+        // Fırsat formundaki "Hesap" kutusu: hesapları adla arar (sadece okur).
+        .route("/api/crm/accounts/search", post(crm_account_search))
+        // Model seçimi (sohbet, araştırma, etiket, ses düzeltme için)
         .fallback(not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         // Güvenlik: Host/Origin kontrolü, hız sınırı, güvenlik başlıkları (src/guard.rs).
@@ -324,24 +340,23 @@ async fn extract_card(
         return Err(AppError::BadRequest("en az bir görsel gerekli".to_owned()));
     }
 
-    tracing::info!(
-        images = images.len(),
-        model = %state.agent.config().model,
-        "kartvizit işleniyor"
-    );
+    tracing::info!(images = images.len(), "kartvizit işleniyor");
 
+    let started = std::time::Instant::now();
     let card = state.agent.extract(&images).await?;
+    tracing::info!(model = llm::MODEL_ID, ms = started.elapsed().as_millis() as u64, "kart okundu");
     Ok(Json(card))
 }
 
-/// `POST /chat` — multipart: `message` (metin), `history` (JSON dizi), `web_search` (yok sayılır, arama hep açık),
+/// `POST /chat` — multipart: `message` (metin), `history` (JSON dizi), `web_search` (yok sayılır, web araması kapalı),
 /// `image` (0-4 adet), `audio` (0-1 adet, tercihen WAV).
 async fn chat(
     State(state): State<AppState>,
     mut multipart: Multipart,
 ) -> Result<Json<ChatResponse>, AppError> {
+    // Web araması kapalı (kullanıcı kararı): model sadece kendi bilgisiyle cevap verir.
     let mut req = ChatRequest {
-        web_search: true,
+        web_search: false,
         ..Default::default()
     };
 
@@ -361,7 +376,7 @@ async fn chat(
                     })?;
                 }
             }
-            // Web araması her zaman açık; model gerekince kendisi arar. Eski sayfalardan gelen alan yok sayılır.
+            // Web araması kapalı; sayfadan gelen alan yok sayılır.
             "web_search" => {
                 let _ = field.text().await?;
             }
@@ -403,7 +418,18 @@ async fn chat(
         "sohbet mesajı işleniyor"
     );
 
-    let resp = state.agent.chat(req).await?;
+    // Her şey GLM 5.3 Flash ile (fotoğraf dahil). Ham ses dosyası desteklenmiyor: konuşmayı tarayıcı yazıya çevirir.
+    if req.audio.is_some() {
+        return Err(AppError::BadRequest(
+            "Ses dosyası işlenemiyor (GLM 5.3 Flash ses dinleyemiyor). Mikrofona basıp konuşun; Chrome yazıya çevirir.".into(),
+        ));
+    }
+    let started = std::time::Instant::now();
+    let mut resp = state.agent.chat(req).await?;
+    resp.model = Some(llm::MODEL_LABEL.to_owned());
+    resp.elapsed_ms = Some(started.elapsed().as_millis() as u64);
+    resp.cost_usd = Some(llm::cost_usd(resp.tokens_in.unwrap_or(0), resp.tokens_out.unwrap_or(0)));
+    tracing::info!(model = llm::MODEL_ID, ms = resp.elapsed_ms, tokens_in = resp.tokens_in, tokens_out = resp.tokens_out, "sohbet cevabı");
     Ok(Json(resp))
 }
 
@@ -436,7 +462,25 @@ async fn transcribe(
         hint_chars = hint.chars().count(),
         "konuşma yazıya çevriliyor/düzeltiliyor"
     );
-    let text = state.agent.transcribe(audio.as_ref(), &hint, &context).await?;
+    if hint.trim().is_empty() {
+        return Err(AppError::BadRequest(
+            "Konuşma yazıya çevrilemedi. Mikrofona tekrar basıp yeniden konuşun.".into(),
+        ));
+    }
+    // PlusClouds'taki hesap adlarından bu konuşmada geçenlere benzeyenler: model doğru yazımı kullansın
+    // (ör. "Softo Diff IQ" → "softodeviq"). Sadece hafızadaki listeye bakar, beklemez.
+    let known = state.crm.known_names_in(&hint);
+    if !known.is_empty() {
+        tracing::info!(names = ?known, "konuşmada bilinen hesap adı geçiyor olabilir");
+        context.push_str(&format!(
+            "\nPlusClouds'taki müşteri adları (konuşmada bunlardan biri farklı duyulmuş olabilir; benzer duyulan adı TAM bu yazımla yaz): {}",
+            known.join(", ")
+        ));
+    }
+    let started = std::time::Instant::now();
+    // Tarayıcının yazıya döktüğü metni GLM 5.3 Flash düzeltir (ses dosyası kullanılmaz).
+    let text = state.agent.transcribe(None, &hint, &context).await?;
+    tracing::info!(model = llm::MODEL_ID, ms = started.elapsed().as_millis() as u64, "konuşma düzeltildi");
     Ok(Json(TranscribeResponse { text }))
 }
 
@@ -455,6 +499,52 @@ async fn crm_create(
     Ok(Json(created))
 }
 
+/// `POST /api/crm/opportunity` — `{ "crm_account_id": ..., "name": ..., "stage": "lead", ... }`.
+async fn crm_opportunity(
+    State(state): State<AppState>,
+    Json(req): Json<OppCreateRequest>,
+) -> Result<Json<OppCreateResponse>, CrmError> {
+    let lock_key = format!("fırsat:{}:{}", req.crm_account_id.trim(), req.name);
+    let Some(_lock) = InFlight::acquire(&state.in_flight, &lock_key) else {
+        return Err(CrmError::BadRequest(
+            "Bu fırsat şu anda zaten PlusClouds'a gönderiliyor. Çift kayıt olmasın diye ikinci gönderim yapılmadı; sonucu bekleyin.".into(),
+        ));
+    };
+    Ok(Json(state.crm.create_opportunity(req).await?))
+}
+
+#[derive(serde::Deserialize)]
+struct AccountSearchRequest {
+    q: String,
+}
+
+/// `POST /api/crm/accounts/search` — `{ "q": "merc" }` → `{ "items": [{id, name}], ... }`.
+async fn crm_account_search(
+    State(state): State<AppState>,
+    Json(req): Json<AccountSearchRequest>,
+) -> Json<AccountSearchResponse> {
+    let q: String = req.q.chars().take(100).collect();
+    Json(state.crm.search_accounts(&q).await)
+}
+
+/// `POST /api/crm/enrich` — `{ "id": "<hesap id>", "domain_name": ..., "description": ... }`.
+/// Hesap oluştuktan sonra tarayıcı ayrıca çağırır; başarısız olsa da hesap yerinde kalır.
+async fn crm_enrich(
+    State(state): State<AppState>,
+    Json(req): Json<enrich::EnrichRequest>,
+) -> Json<enrich::EnrichResponse> {
+    let lock_key = format!("zenginleştirme:{}", req.id.trim());
+    let Some(_lock) = InFlight::acquire(&state.in_flight, &lock_key) else {
+        return Json(enrich::EnrichResponse {
+            status: "skipped",
+            reason: Some("busy"),
+            message: "Bu hesap şu anda zaten zenginleştiriliyor.".into(),
+            ..Default::default()
+        });
+    };
+    Json(state.crm.enrich_account(req).await)
+}
+
 /// `POST /api/crm/check` — göndermeden önce kontrol (PlusClouds'ta hiçbir şey oluşturmaz).
 async fn crm_check(
     State(state): State<AppState>,
@@ -467,20 +557,25 @@ async fn crm_check(
 async fn research(
     State(state): State<AppState>,
     Json(req): Json<research::ResearchRequest>,
-) -> Json<research::ResearchResponse> {
+) -> Json<serde_json::Value> {
     if req.name.chars().count() > 200 || req.card_domain.as_deref().is_some_and(|d| d.len() > 253) {
-        return Json(research::ResearchResponse {
+        return Json(serde_json::to_value(research::ResearchResponse {
             notes: vec!["Şirket adı veya alan adı çok uzun; araştırma yapılmadı.".into()],
             ..Default::default()
-        });
+        }).unwrap_or_default());
     }
     let Some(web) = chat::web_tools() else {
-        return Json(research::ResearchResponse {
+        return Json(serde_json::to_value(research::ResearchResponse {
             notes: vec!["Web araçları başlatılamadı.".into()],
             ..Default::default()
-        });
+        }).unwrap_or_default());
     };
-    Json(state.agent.research_company(web, req).await)
+    let started = std::time::Instant::now();
+    let resp = state.agent.research_company(web, req).await;
+    let mut value = serde_json::to_value(&resp).unwrap_or_default();
+    value["model"] = serde_json::json!(llm::MODEL_LABEL);
+    value["elapsed_ms"] = serde_json::json!(started.elapsed().as_millis() as u64);
+    Json(value)
 }
 
 #[cfg(test)]
@@ -493,7 +588,7 @@ mod tests {
     /// LLM'e ve PlusClouds'a ASLA gitmeyen test uygulaması (anahtar yok, LLM adresi kapalı bir port).
     fn test_app() -> Router {
         std::env::remove_var("PLUSCLOUDS_API_KEY");
-        let cfg = AgentConfig {
+        let cfg = crate::agent::AgentConfig {
             api_key: "test".into(),
             base_url: "http://127.0.0.1:9".into(),
             model: "test-model".into(),
@@ -502,8 +597,10 @@ mod tests {
             timeout: std::time::Duration::from_secs(1),
             max_retries: 0,
         };
+        std::env::remove_var("PC_LLM_API_KEY");
+        let agent = Arc::new(CardAgent::new(cfg).expect("agent"));
         let state = AppState {
-            agent: Arc::new(CardAgent::new(cfg).expect("agent")),
+            agent,
             crm: Arc::new(CrmClient::from_env().expect("crm")),
             in_flight: Arc::default(),
         };

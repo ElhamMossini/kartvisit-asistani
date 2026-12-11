@@ -153,12 +153,12 @@
   .field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   label.lbl { font-weight: 500; font-size: 14px; color: var(--text); }
   .opt { font-size: 14px; color: var(--muted); }
-  input[type=text], input[type=email], input[type=tel], select, textarea {
+  input[type=text], input[type=email], input[type=tel], input[type=date], select, textarea {
     width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--field);
     border: 1px solid var(--border-strong); border-radius: 6px; padding: 7px 11px;
     transition: border-color .15s ease, box-shadow .15s ease;
   }
-  input[type=text]:focus, input[type=email]:focus, input[type=tel]:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,33,230,.14); outline: none; }
+  input[type=text]:focus, input[type=email]:focus, input[type=tel]:focus, input[type=date]:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,33,230,.14); outline: none; }
   textarea { resize: vertical; min-height: 38px; }
   select { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
   ::placeholder { color: #9ca3af; }
@@ -234,6 +234,10 @@
   .cam-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .cam-actions button { min-width: 120px; padding: 10px 16px; }
   .cam-msg { color: #fff; font-size: 14px; text-align: center; max-width: 420px; }
+  .cam::after { content: ""; position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .cam.flash::after { animation: camflash .22s ease-out; }
+  @keyframes camflash { from { opacity: .75; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cam.flash::after { animation: none; } }
 
   /* ============ Sohbet asistanı ============ */
   .chat { padding: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -279,8 +283,8 @@
   .msg-meta ol { margin: 0; padding-left: 18px; }
   .msg-actions { display: flex; gap: 12px; margin-top: 6px; }
   .msg-actions button { font-size: 12px; }
-  .badge { display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 500; color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-border); border-radius: 999px; padding: 1px 8px; }
-  .badge.warn { color: var(--warn); background: #fffbeb; border-color: #fde68a; }
+  .badge { display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 500; color: var(--ok); background: var(--ok-bg); border: 1px solid color-mix(in srgb, var(--ok-border) 55%, transparent); border-radius: 6px; padding: 2px 8px; }
+  .badge.warn { color: var(--warn); background: #fffbeb; border-color: color-mix(in srgb, #fde68a 60%, transparent); }
   .attach-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .attach { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
   .attach img { width: 100%; height: 100%; object-fit: cover; }
@@ -335,14 +339,35 @@
   .panel-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 500px); }
   .panel-body .chat { position: static; border-right: 1px solid var(--border); min-height: 0; background: var(--surface); }
   .panel-body .chat-head { padding: 14px 20px; }
-  .panel-body #account-form { min-height: 0; display: flex; flex-direction: column; }
+  .reset-btn { margin-left: auto; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text-2); }
+  .msg-model { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .panel-body #account-form, .panel-body #opp-form { min-height: 0; display: flex; flex-direction: column; }
   .panel-body .content { padding: 24px 28px; }
+  .panel-body form[hidden] { display: none !important; }
+  .page { justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .page button.open-panel[hidden] { display: none; }
+  .ptabs { display: flex; gap: 4px; }
+  .ptab { border: none; background: none; color: var(--text-2); padding: 7px 12px; border-radius: 6px; font-weight: 500; }
+  .ptab:hover:not(:disabled) { background: var(--subtle); }
+  .ptab.active { background: var(--accent-soft); color: var(--accent-text); }
+  /* Fırsat formu */
+  .opp-intro { background: var(--ok-bg); border: 1px solid var(--ok-border); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 18px; }
+  .opp-intro a { color: var(--accent-text); font-weight: 500; }
+  .acc-picked { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--field); border: 1px solid var(--border-strong); border-radius: 6px; padding: 7px 10px; }
+  .acc-picked strong { overflow-wrap: anywhere; }
+  .acc-list { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; max-height: 220px; overflow-y: auto; background: var(--surface); }
+  .acc-list button { display: block; width: 100%; text-align: left; border: none; border-radius: 0; background: none; padding: 8px 10px; font-size: 14px; }
+  .acc-list button:hover, .acc-list button:focus-visible { background: var(--subtle); }
+  .acc-recent { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; color: var(--text-2); }
+  .msg-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .acc-list button + button { border-top: 1px solid var(--border); }
+  .acc-list p { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--muted); }
   @media (max-width: 900px) {
     .panel { --drawer-w: 100vw; border-left: none; }
     .panel-body { display: block; overflow-y: auto; }
     .panel-body .chat { border-right: none; border-bottom: 1px solid var(--border); }
     .panel-body .chat-log { flex: none; min-height: 140px; max-height: 45vh; }
-    .panel-body #account-form { display: block; }
+    .panel-body #account-form, .panel-body #opp-form { display: block; }
     .panel-body .content { overflow: visible; padding: 20px 16px; }
     .page { padding: 16px; }
   }
@@ -397,9 +422,17 @@
 </head>
 <body>
 <main class="page">
+  <nav class="ptabs" role="tablist" aria-label="Bölümler">
+    <button type="button" role="tab" class="ptab active" id="tab-acc" aria-selected="true">Müşteriler</button>
+    <button type="button" role="tab" class="ptab" id="tab-opp" aria-selected="false">Fırsatlar</button>
+  </nav>
   <button type="button" class="primary open-panel" id="open-panel" aria-controls="hesap" aria-expanded="false">
     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     Hesap Oluştur
+  </button>
+  <button type="button" class="primary open-panel" id="open-opp" aria-controls="hesap" aria-expanded="false" hidden>
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    Fırsat Oluştur
   </button>
 </main>
 
@@ -409,7 +442,7 @@
   <header class="top">
     <div>
       <h2 id="panel-title">Hesap Oluştur</h2>
-      <p>Asistana kartvizit gönderin ya da alan adını girip formu yapay zekayla doldurun.</p>
+      <p id="panel-sub">Asistana kartvizit gönderin ya da alan adını girip formu yapay zekayla doldurun.</p>
     </div>
     <button type="button" class="icon-btn" id="reset-x" aria-label="Kapat" title="Kapat">
       <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -426,6 +459,7 @@
           Asistan
         </div>
       </div>
+      <button type="button" class="link reset-btn" id="reset-all" title="Sohbeti ve formları temizler">Sıfırla</button>
     </div>
 
     <div class="chat-body">
@@ -437,9 +471,9 @@
 
     <!-- Hazır sorular: tıklayınca hemen gönderilir -->
     <div class="quick" id="quick" role="group" aria-label="Hazır sorular">
-      <button type="button" class="qchip save" data-q="Sisteme kaydet" id="quick-save" hidden>
+      <button type="button" class="qchip save" data-q="Hesabı oluştur" id="quick-save" hidden>
         <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Sisteme kaydet
+        <span id="quick-save-label">Hesabı oluştur</span>
       </button>
       <button type="button" class="qchip" data-q="Bu kartvizitteki bilgileri forma yaz." data-need="photo">Formu doldur</button>
       <button type="button" class="qchip" data-q="{ad} ne iş yapıyor? Kısaca araştır." data-need="name">Şirketi araştır</button>
@@ -517,7 +551,7 @@
     <div class="row">
       <div class="field">
         <div class="field-head"><label class="lbl" for="phone">Telefon</label><span class="opt">İsteğe bağlı</span></div>
-        <input type="tel" id="phone" name="phone" placeholder="+90 555 000 00 00" autocomplete="tel">
+        <input type="tel" id="phone" name="phone" placeholder="Telefon numarası" autocomplete="tel">
       </div>
       <div class="field">
         <div class="field-head"><label class="lbl" for="domain">Alan adı</label><span class="opt">İsteğe bağlı</span></div>
@@ -544,7 +578,7 @@
     <label class="check">
       <input type="checkbox" id="enrich_ai" name="enrich_ai" checked>
       <span>Kaydettikten sonra yapay zeka ile zenginleştir
-        <small>Web sitesinden ve açıklamadan sektör, hedef pazarlar ve hizmetleri doldurur. AI kredisi kullanır. (Henüz PlusClouds'a iletilmiyor: alan adı öğrenilince eklenecek.)</small>
+        <small>Web sitesinden ve açıklamadan sektör, hedef pazarlar ve hizmetleri doldurur. AI kredisi kullanır. Hesap oluştuktan sonra çalışır; sonucu sohbette görürsünüz.</small>
       </span>
     </label>
 
@@ -565,6 +599,87 @@
     <section class="crm-box" id="crm-result" role="status" hidden></section>
   </div>
 
+  </form>
+
+  <!-- Fırsat Oluştur formu (PlusClouds "Create Opportunity" ile aynı alanlar) -->
+  <form id="opp-form" novalidate hidden>
+  <div class="content">
+    <div class="opp-intro" id="opp-intro" hidden></div>
+
+    <div class="field">
+      <div class="field-head"><label class="lbl" for="opp-account-q">Hesap</label></div>
+      <div class="acc-picked" id="opp-account-sel" hidden></div>
+      <input type="text" id="opp-account-q" placeholder="Müşteriyi adıyla arayın" autocomplete="off" spellcheck="false">
+      <div class="acc-list" id="opp-account-list" role="listbox" aria-label="Bulunan hesaplar" hidden></div>
+      <div class="acc-recent" id="opp-recent" hidden></div>
+    </div>
+
+    <div class="field">
+      <div class="field-head"><label class="lbl" for="opp-name">Fırsat adı</label></div>
+      <input type="text" id="opp-name" placeholder="ör. Kurumsal paket yükseltme" autocomplete="off">
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <div class="field-head"><label class="lbl" for="opp-stage">Aşama</label></div>
+        <select id="opp-stage">
+          <option value="lead">Lead</option>
+          <option value="qualification">Qualification</option>
+          <option value="value_proposition">Value Proposition</option>
+          <option value="proposal">Proposal</option>
+          <option value="won">Won</option>
+          <option value="lost">Lost</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="field-head"><label class="lbl" for="opp-type">Tür</label></div>
+        <select id="opp-type">
+          <option value="sales">Sales</option>
+          <option value="business_development">Business Development</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-head"><label class="lbl" for="opp-desc">Açıklama</label><span class="opt">İsteğe bağlı</span></div>
+      <textarea id="opp-desc" rows="3" placeholder="Fırsatın kısa açıklaması"></textarea>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <div class="field-head"><label class="lbl" for="opp-source">Kaynak</label><span class="opt">İsteğe bağlı</span></div>
+        <input type="text" id="opp-source" placeholder="ör. fuar, referans" autocomplete="off">
+      </div>
+      <div class="field">
+        <div class="field-head"><label class="lbl" for="opp-deadline">Son tarih</label><span class="opt">İsteğe bağlı</span></div>
+        <input type="date" id="opp-deadline">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <div class="field-head"><label class="lbl" for="opp-income">Tutar (USD)</label><span class="opt">İsteğe bağlı</span></div>
+        <input type="text" id="opp-income" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <div class="field-head"><label class="lbl" for="opp-prob">Olasılık (%)</label><span class="opt">İsteğe bağlı</span></div>
+        <input type="text" id="opp-prob" inputmode="numeric" placeholder="0–100" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-head"><label class="lbl" for="opp-tag-input">Etiketler</label><span class="opt">Enter ile ekleyin</span></div>
+      <div class="tags" id="opp-tags">
+        <input type="text" id="opp-tag-input" placeholder="Etiket ekle…" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="crm" id="opp-send">Fırsatı oluştur</button>
+    </div>
+
+    <section class="crm-box" id="opp-result" role="status" hidden></section>
+  </div>
   </form>
   </div>
   <footer class="actions">
@@ -590,7 +705,7 @@
       <small>İşaretli değilse PlusClouds sizi bu hesaba <b>satış sorumlusu (Sales)</b> olarak ekler; hesapta "Primary" sorumlu olarak görünebilirsiniz.</small>
     </span>
   </label>
-  <p class="crm-foot" id="crm-enrich-note" hidden>"Yapay zeka ile zenginleştir" işaretli, ama henüz PlusClouds'a iletilmiyor; gerekirse hesapta "Enrich with AI"a kendiniz basın.</p>
+  <p class="crm-foot" id="crm-enrich-note" hidden>"Yapay zeka ile zenginleştir" işaretli: hesap oluşunca şirket profili (sektör, hedef pazarlar, hizmetler) yapay zeka ile doldurulur (AI kredisi kullanır).</p>
   <p class="crm-foot">Hesaplar buradan silinemez. Emin değilseniz Vazgeç'e basın.</p>
   <div class="crm-actions">
     <button type="button" id="crm-cancel">Vazgeç</button>
@@ -612,6 +727,7 @@
     <button type="button" class="primary" id="cam-use" hidden>Bunu kullan</button>
     <button type="button" id="cam-more" hidden>Ekle ve yenisini çek</button>
     <button type="button" id="cam-retake" hidden>Tekrar çek</button>
+    <button type="button" id="cam-native" hidden>Telefonun kamerasını kullan</button>
     <button type="button" id="cam-cancel">Kapat</button>
   </div>
 </div>
@@ -619,10 +735,11 @@
 (function () {
   "use strict";
 
-  var MAX_SIDE = 2600;        // okuma için yeterince büyük, gönderim için makul
-  var JPEG_QUALITY = 0.92;
-  var SHOT_QUALITY = 0.95;   // kameradan çekilen fotoğraf
+  var MAX_SIDE = 2048;        // yapay zekanın okuması için yeterli, gönderimi hızlı
+  var JPEG_QUALITY = 0.9;
+  var SHOT_QUALITY = 0.92;   // kameradan çekilen fotoğraf
   var lastCard = null;
+  var panelMode = "account";   // "account" (Hesap Oluştur) ya da "opp" (Fırsat Oluştur)
   var tags = [];
 
   var $ = function (id) { return document.getElementById(id); };
@@ -651,8 +768,10 @@
   var cam = $("cam"), camTitle = $("cam-title"), video = $("cam-video"), canvas = $("cam-canvas");
   var moreBtn = $("cam-more");
   var camMsg = $("cam-msg"), shootBtn = $("cam-shoot"), useBtn = $("cam-use"), retakeBtn = $("cam-retake"), camCancel = $("cam-cancel");
-  var stream = null, camSide = null, camOpener = null, imageCapture = null, shotBlob = null;
-  var camView = $("cam-view"), camRes = $("cam-res");
+  var stream = null, camSide = null, camOpener = null, shotBlob = null;
+  var camView = $("cam-view"), camRes = $("cam-res"), nativeBtn = $("cam-native");
+  // Telefonda (dokunmatik ekran) telefonun kendi kamera uygulaması en net fotoğrafı verir.
+  var isTouch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 
   function cameraSupported() {
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext);
@@ -661,6 +780,7 @@
     shotBlob = null;
     camView.hidden = false; video.hidden = false; canvas.hidden = true;
     shootBtn.hidden = false; useBtn.hidden = true; retakeBtn.hidden = true; moreBtn.hidden = true;
+    nativeBtn.hidden = !isTouch;
   }
   function openCamera(side, opener) {
     if (!cameraSupported()) {
@@ -676,9 +796,9 @@
     cam.hidden = false;
     camCancel.focus();
     camRes.textContent = "";
-    // Arka kamera + olabildiğince yüksek çözünürlük (4K'ya kadar). Olmazsa daha düşükle tekrar dener.
-    var HI = { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 2160 } };
-    var LO = { facingMode: { ideal: "environment" } };
+    // Arka kamera, 1440p (kartı okumak için yeterince net, 4K gibi görüntüyü yavaşlatmaz). Olmazsa daha düşükle dener.
+    var HI = { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate: { ideal: 30 } };
+    var LO = { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } };
     navigator.mediaDevices.getUserMedia({ video: HI, audio: false })
       .catch(function () { return navigator.mediaDevices.getUserMedia({ video: LO, audio: false }); })
       .then(function (s) {
@@ -687,8 +807,6 @@
       video.srcObject = s;
       var track = s.getVideoTracks()[0];
       tuneTrack(track);
-      imageCapture = null;
-      try { if (window.ImageCapture && track) imageCapture = new ImageCapture(track); } catch (_) { imageCapture = null; }
       camMsg.textContent = "Kartı kesikli çerçeveye yerleştirin, net görününce çekin. Birden fazla fotoğraf çekebilirsiniz.";
       shootBtn.disabled = false;
       shootBtn.focus();
@@ -711,12 +829,8 @@
     if (caps.focusMode && caps.focusMode.indexOf("continuous") !== -1) adv.focusMode = "continuous";
     if (caps.exposureMode && caps.exposureMode.indexOf("continuous") !== -1) adv.exposureMode = "continuous";
     if (caps.whiteBalanceMode && caps.whiteBalanceMode.indexOf("continuous") !== -1) adv.whiteBalanceMode = "continuous";
-    var c = {};
-    if (caps.width && caps.width.max) c.width = { ideal: caps.width.max };
-    if (caps.height && caps.height.max) c.height = { ideal: caps.height.max };
-    if (Object.keys(adv).length) c.advanced = [adv];
-    if (!Object.keys(c).length) { showRes(); return; }
-    track.applyConstraints(c).catch(function () {}).then(showRes);
+    if (!Object.keys(adv).length) { showRes(); return; }
+    track.applyConstraints({ advanced: [adv] }).catch(function () {}).then(showRes);
   }
   function showRes() {
     setTimeout(function () {
@@ -726,7 +840,6 @@
   function stopCamera() {
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null;
-    imageCapture = null;
     video.srcObject = null;
   }
   function closeCamera() {
@@ -734,8 +847,8 @@
     cam.hidden = true;
     if (camOpener) camOpener.focus();
   }
-  // Önce gerçek fotoğraf modunu dener (ImageCapture: videodan daha yüksek çözünürlük, Android Chrome),
-  // olmazsa canlı görüntüden kare alır.
+  // Çekim anında: o anki kare hemen alınır, sonra ~0,3 sn içinde birkaç kare daha bakılır ve
+  // en net olanı (titreme/bulanıklık en az) tutulur. Eski "takePhoto" yolu bazı telefonlarda 2-4 sn sürüyordu.
   function frameToCanvas() {
     var w = video.videoWidth, h = video.videoHeight;
     if (!w || !h) return false;
@@ -743,32 +856,66 @@
     canvas.getContext("2d").drawImage(video, 0, 0, w, h);
     return true;
   }
+  var probe = document.createElement("canvas");
+  var probeCtx = probe.getContext("2d", { willReadFrequently: true });
+  // Görüntünün ortasındaki (kartın olduğu) bölgenin keskinliği: kenar farklarının varyansı. Büyük = net.
+  function sharpness() {
+    var w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h || !probeCtx) return 0;
+    var cw = w * 0.7, ch = h * 0.6, sx = (w - cw) / 2, sy = (h - ch) / 2;
+    var pw = 320, ph = Math.max(1, Math.round(pw * ch / cw));
+    probe.width = pw; probe.height = ph;
+    probeCtx.drawImage(video, sx, sy, cw, ch, 0, 0, pw, ph);
+    var d = probeCtx.getImageData(0, 0, pw, ph).data, g = new Float32Array(pw * ph), i;
+    for (i = 0; i < pw * ph; i++) g[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+    var sum = 0, sum2 = 0, n = 0;
+    for (var y = 1; y < ph - 1; y++) {
+      for (var x = 1; x < pw - 1; x++) {
+        i = y * pw + x;
+        var l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - pw] - g[i + pw];
+        sum += l; sum2 += l * l; n++;
+      }
+    }
+    if (!n) return 0;
+    var m = sum / n;
+    return sum2 / n - m * m;
+  }
   function showShot() {
     camView.hidden = true; canvas.hidden = false;
-    shootBtn.hidden = true; useBtn.hidden = false; retakeBtn.hidden = false; moreBtn.hidden = false;
+    shootBtn.hidden = true; useBtn.hidden = false; retakeBtn.hidden = false; moreBtn.hidden = false; nativeBtn.hidden = true;
     shootBtn.disabled = false;
     camMsg.textContent = "Yazılar okunaklı mı? Değilse tekrar çekin.";
     camRes.textContent = "Fotoğraf: " + canvas.width + "×" + canvas.height;
     useBtn.focus();
   }
+  function flash() {
+    cam.classList.remove("flash");
+    void cam.offsetWidth;
+    cam.classList.add("flash");
+  }
   shootBtn.addEventListener("click", function () {
+    if (!video.videoWidth) return;
     shootBtn.disabled = true;
     shotBlob = null;
-    var fallback = function () { if (frameToCanvas()) showShot(); else shootBtn.disabled = false; };
-    if (!imageCapture || !imageCapture.takePhoto) { fallback(); return; }
-    camMsg.textContent = "Çekiliyor…";
-    var timer = setTimeout(function () { timer = null; fallback(); }, 4000);
-    imageCapture.takePhoto().then(function (blob) {
-      if (!timer) return;
-      clearTimeout(timer); timer = null;
-      return createImageBitmap(blob).then(function (bmp) {
-        canvas.width = bmp.width; canvas.height = bmp.height;
-        canvas.getContext("2d").drawImage(bmp, 0, 0);
-        if (bmp.close) bmp.close();
-        shotBlob = blob;
-        showShot();
-      });
-    }).catch(function () { if (timer) { clearTimeout(timer); timer = null; } fallback(); });
+    flash();
+    var best = -1;
+    function sample() {
+      var sc = 0;
+      try { sc = sharpness(); } catch (_) { sc = 0; }
+      if (sc > best) { best = sc; frameToCanvas(); }
+    }
+    sample();
+    if (!probeCtx) { showShot(); return; }
+    var left = 4;
+    (function next() {
+      if (cam.hidden) return;
+      if (left-- <= 0) { showShot(); return; }
+      setTimeout(function () { sample(); next(); }, 70);
+    })();
+  });
+  nativeBtn.addEventListener("click", function () {
+    closeCamera();
+    $("chat-native-cam").click();
   });
   retakeBtn.addEventListener("click", function () {
     showLive();
@@ -787,8 +934,15 @@
         closeCamera();
       }
     };
-    if (shotBlob && /^image\/jpeg$/.test(shotBlob.type)) { done(shotBlob); return; }
-    canvas.toBlob(done, "image/jpeg", SHOT_QUALITY);
+    var src = canvas, scale = Math.min(1, MAX_SIDE / Math.max(canvas.width, canvas.height));
+    if (scale < 1) {
+      src = document.createElement("canvas");
+      src.width = Math.round(canvas.width * scale); src.height = Math.round(canvas.height * scale);
+      var sctx = src.getContext("2d");
+      sctx.imageSmoothingQuality = "high";
+      sctx.drawImage(canvas, 0, 0, src.width, src.height);
+    }
+    src.toBlob(done, "image/jpeg", SHOT_QUALITY);
   }
   useBtn.addEventListener("click", function () { useShot(false); });
   moreBtn.addEventListener("click", function () { useShot(true); });
@@ -812,6 +966,7 @@
         c.height = Math.round(h * scale);
         var ctx = c.getContext("2d");
         if (!ctx) { URL.revokeObjectURL(url); resolve(file); return; }
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(image, 0, 0, c.width, c.height);
         c.toBlob(function (blob) {
           URL.revokeObjectURL(url);
@@ -863,8 +1018,19 @@
   }
 
   // src: bilgi nereden geldi ("kart" = kartvizit, "asistan" = sohbet/internet). CRM onayında gösterilir.
+  // Örnek/uydurma telefon mu? (sunucudaki crm.rs phone_problem ile aynı kurallar)
+  function fakePhone(p) {
+    var d = String(p || "").replace(/\D/g, "");
+    if (!d) return false;
+    if (d.length < 7) return true;
+    if (/1234567|7654321|0123456|9876543/.test(d)) return true;
+    if (/(\d)\1{5}/.test(d)) return true;                       // 000000, 111111...
+    var us = d.charAt(0) === "1" ? d.slice(1) : d;
+    return us.length === 10 && us.slice(3, 6) === "555" && us.slice(6, 8) === "01";
+  }
   function setVal(id, value, src) {
     var el = $(id);
+    if (id === "phone" && fakePhone(value)) value = "";   // "+90 555 000 00 00" gibi numaralar asla yazılmaz
     el.value = value || "";
     el.classList.toggle("filled", !!value);
     if (value && src) el.dataset.src = src; else delete el.dataset.src;
@@ -971,7 +1137,7 @@
       domain_name: v("domain"),
       tags: tags.slice(),
       assign_me_as_success_manager: $("assign_me").checked,
-      enrich_with_ai: $("enrich_ai").checked   // PlusClouds'taki gerçek alan adı henüz bilinmiyor
+      enrich_with_ai: $("enrich_ai").checked   // PlusClouds'a ayrı adımda gider: /api/crm/enrich
     };
     jsonEl.textContent = JSON.stringify(account, null, 2);
     resultEl.hidden = false;
@@ -991,8 +1157,44 @@
     statusEl.textContent = "";
     window.scrollTo(0, 0);
     var sc = form.querySelector(".content"); if (sc) sc.scrollTop = 0;
+    resetOpp();
+    setMode("account");
   }
   $("cancel").addEventListener("click", function () { resetAll(); closePanel(); });
+
+  // ---------- Yeni şirket: eski şirketin hiçbir bilgisi formda/sohbette kalmasın ----------
+  // Yeni alan adı (kutu ya da sohbet komutu), yeni kartvizit veya "Yeni hesap" düğmesi = YENİ şirket.
+  var sentFor = "";   // en son PlusClouds'a gönderilen formun anahtarı (aynı form ikinci kez gönderilmesin)
+  function formKey() {
+    return $("account_name").value.trim().toLocaleLowerCase("tr") + "|" + cleanDomain($("domain").value);
+  }
+  function clearAccountForm(keepHistory) {
+    ["account_type", "account_name", "description", "phone", "domain"].forEach(function (id) { setVal(id, "", null); });
+    tags = []; renderTags();
+    lastCard = null;
+    lastAccount = null;          // "son açılan hesap" da artık modele anlatılmaz
+    pendingCreate = null;
+    sentFor = "";
+    notesEl.hidden = true;
+    resultEl.hidden = true;
+    crmBox.hidden = true; crmBox.innerHTML = "";
+    hideError();
+    statusEl.textContent = "";
+    if (!keepHistory) history = [];   // eski şirketle ilgili konuşma yeni araştırmaya karışmasın
+  }
+  function newAccountButton() {
+    var b = el("button", null, "+ Yeni hesap");
+    b.type = "button";
+    b.addEventListener("click", function () {
+      if (panelMode === "opp") { setMode("account"); setTab("account"); }
+      clearAccountForm();
+      aiDomain.value = ""; lastMagic = ""; aiSay("");
+      openPanel(true);
+      addCrmNote(true, "Form temizlendi", ["Yeni şirket için kartvizit gönderin ya da alan adını yazın."]);
+      aiDomain.focus();
+    });
+    return b;
+  }
 
   // ================= CRM'e gönder =================
   // Sadece kullanıcı bu butona basıp onay penceresinde "PlusClouds'ta oluştur" deyince çalışır.
@@ -1241,6 +1443,21 @@
           return;
         }
         report(!existed, existed ? "⚠ Bu hesap PlusClouds'ta zaten vardı" : "✓ Hesap oluşturuldu", lines, b.id);
+        if (!opts.chat) addCrmNote(!existed, existed ? "⚠ Bu hesap PlusClouds'ta zaten vardı" : "✓ Hesap oluşturuldu", lines, b.id);
+        // Hesap hazır: isterse kullanıcı tek tıkla bu hesaba bağlı fırsat açar (form kendiliğinden değişmez).
+        var acc = { id: b.id, name: data.name };
+        var intro = existed ? "Bu hesap PlusClouds'ta zaten vardı." : "Hesap oluşturuldu.";
+        crmBox.appendChild(addOppButton(acc, intro));
+        // "Kaydettikten sonra yapay zeka ile zenginleştir" işaretliyse: hesap oluştuktan SONRA ayrıca çalışır,
+        // başarısız olsa da hesap yerinde kalır. Zaten var olan (başkasının) hesabına dokunmayız.
+        if ($("enrich_ai").checked) {
+          if (existed) addCrmNote(false, "Zenginleştirme yapılmadı", ["Hesap PlusClouds'ta zaten vardı; mevcut hesabın bilgilerini değiştirmemek için yapay zeka zenginleştirmesi çalıştırılmadı."]);
+          else enrichAccount(b.id, b.sent || {});   // sadece PlusClouds'a gerçekten gönderilen alan adı/açıklama
+        }
+        sentFor = formKey();
+        crmBox.appendChild(newAccountButton());
+        addCrmNote(true, "Bu hesaba fırsat eklemek ister misiniz?", [addOppButton(acc, intro),
+          "Başka bir şirket mi ekleyeceksiniz?", newAccountButton()]);
       })
       .catch(function () {
         report(false, "CRM'e gönderilemedi", ["Sunucuya ulaşılamadı. cargo run --release çalışıyor mu?"]);
@@ -1250,6 +1467,43 @@
         crmBtn.textContent = CRM_BTN_LABEL;
       });
   }
+  // ================= Yapay zeka ile zenginleştirme =================
+  // PlusClouds'un "Enrich with AI" adımlarının aynısı (sunucu: src/enrich.rs): açıklama yoksa siteden yazdırır,
+  // sonra sektör / odak alanları / hedef pazarlar / hizmetleri bulup hesabın şirket profiline kaydeder.
+  var PROFILE_LABELS = [
+    ["industry", "Sektör"], ["sector_focus", "Odak alanları"],
+    ["target_markets", "Hedef pazarlar"], ["services", "Hizmetler"]
+  ];
+  function enrichAccount(id, data) {
+    var wait = addCrmNote(true, "Yapay zeka ile zenginleştiriliyor…", ["Şirket profili hazırlanıyor (sektör, hedef pazarlar, hizmetler). Bu 1-2 dakika sürebilir; hesap zaten oluşturuldu."]);
+    wait.classList.add("pending");
+    fetch("/api/crm/enrich", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id, domain_name: data.domain_name || null, description: data.description || null })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (b) {
+        wait.remove();
+        var lines = [b.message || ""];
+        var p = b.profile;
+        if (p) {
+          PROFILE_LABELS.forEach(function (pair) {
+            var v = p[pair[0]];
+            if (v && v.length) lines.push(pair[1] + ": " + v.join(", "));
+          });
+          if (p.is_startup === true) lines.push("Girişim (startup): evet");
+        }
+        if (b.description_added) lines.push("Siteden eklenen açıklama: " + b.description_added);
+        var title = b.status === "done" ? (b.saved ? "✓ Zenginleştirildi" : "⚠ Analiz yapıldı ama PlusClouds'a kaydedilmedi") : b.status === "skipped" ? "Zenginleştirme atlandı" : "⚠ Zenginleştirme yapılamadı";
+        addCrmNote(b.status === "done" && b.saved, title, lines, id);
+      })
+      .catch(function () {
+        wait.remove();
+        addCrmNote(false, "⚠ Zenginleştirme yapılamadı", ["Sunucuya ulaşılamadı. Hesap oluşturuldu; isterseniz PlusClouds'ta hesabı açıp \"Enrich with AI\"a basın."], id);
+      });
+  }
+
   var CRM_BTN_LABEL = crmBtn.textContent;
   crmBtn.addEventListener("click", function () { openCrmDialog(false); });
 
@@ -1380,8 +1634,9 @@
           lines.push("✓ Etiketler: " + tags.join(", "));
         }
         (r.notes || []).forEach(function (n) { lines.push("⚠ " + n); });
+        if (r.model) lines.push("Model: " + r.model + (r.elapsed_ms != null ? " · " + (r.elapsed_ms / 1000).toFixed(1) + " sn" : ""));
         addCrmNote(!!r.domain && !!name, r.domain && name ? "Şirket araştırıldı: " + name : "⚠ Araştırma tamamlanamadı: " + (name || cardDomain), lines);
-        if (opts.identify && name) addCrmNote(true, "Form dolduruldu", ["Alanları kontrol edin. Kaydetmek için \"sisteme kaydet\" yazın ya da söyleyin."]);
+        if (opts.identify && name) addCrmNote(true, "Form dolduruldu", ["Alanları kontrol edin. Kaydetmek için \"hesabı oluştur\" yazın ya da söyleyin."]);
       })
       .catch(function () {
         wait.remove();
@@ -1393,7 +1648,12 @@
     function createFromChat() {
     var name = $("account_name").value.trim();
     if (!name) {
-      addCrmNote(false, "⚠ Hesap oluşturulamadı", ["Hesap adı boş. Önce kartvizit gönderin ya da \"formu doldur\" deyin, sonra tekrar \"sisteme kaydet\" deyin."]);
+      addCrmNote(false, "⚠ Hesap oluşturulamadı", ["Hesap adı boş. Önce kartvizit gönderin ya da \"formu doldur\" deyin, sonra tekrar \"hesabı oluştur\" deyin."]);
+      return;
+    }
+    if (sentFor && sentFor === formKey()) {
+      addCrmNote(false, "Bu form zaten gönderildi", ["\u201c" + name + "\u201d az önce PlusClouds'a gönderildi; ikinci kez göndermedim.",
+        "Yeni bir şirket için alan adını yazın, kartvizit gönderin ya da aşağıdaki düğmeye basın.", newAccountButton()]);
       return;
     }
     var val = function (id) { var v = $(id).value.trim(); return v || null; };
@@ -1481,7 +1741,7 @@
   var MAX_REC_SECONDS = 120;      // en uzun ses kaydı
   var chatLog = $("chat-log"), chatEmpty = $("chat-empty"), chatInput = $("chat-input");
   var chatSend = $("chat-send"), chatMic = $("chat-mic"), chatFile = $("chat-file");
-  var chatAttach = $("chat-attach"), chatStatus = $("chat-status"), chatSearch = { checked: true };   // web araması her zaman açık: asistan gerekince kendisi arar
+  var chatAttach = $("chat-attach"), chatStatus = $("chat-status"), chatSearch = { checked: false };   // web araması kapalı: model kendi bilgisiyle cevap verir
   var recBar = $("rec-bar"), recTime = $("rec-time");
   var history = [];
   var pending = [];               // eklenen fotoğraflar
@@ -1593,6 +1853,8 @@
       meta.appendChild(s); meta.appendChild(ol); hasMeta = true;
     }
     if (hasMeta) el.appendChild(meta);
+    var mm = modelMeta(resp);
+    if (mm) el.appendChild(mm);
 
     var actions = document.createElement("div");
     actions.className = "msg-actions";
@@ -1644,7 +1906,7 @@
   function typingSteps(hasImages, hasAudio) {
     var st = [[0, hasAudio ? "Sesinizi dinliyor…" : (hasImages ? "Görselleri inceliyor…" : "Düşünüyor…")]];
     if (chatSearch.checked) {
-      st.push([4000, "Gerekirse internette araştırıyor…"]);
+      st.push([4000, "Düşünüyor…"]);
       st.push([12000, "Kaynakları okuyor…"]);
     }
     st.push([chatSearch.checked ? 22000 : 10000, "Cevabı yazıyor…"]);
@@ -1730,6 +1992,12 @@
     var st = {};
     Object.keys(FORM_IDS).forEach(function (k) { var v = $(FORM_IDS[k]).value.trim(); if (v) st[k] = v; });
     if (tags.length) st.tags = tags.slice();
+    // Fırsat formu da modele anlatılır (hangi form açık, fırsatta ne yazılı, son açılan hesap).
+    st.acik_form = panelMode === "opp" ? "Fırsat Oluştur" : "Hesap Oluştur";
+    if (panelMode === "opp" || oppAccount || $("opp-name").value.trim()) st.firsat_formu = oppState();
+    if (lastAccount) st.son_acilan_hesap = lastAccount.name;
+    var knownAcc = recentAccounts().map(function (a) { return a.name; });
+    if (knownAcc.length) st.bilinen_hesaplar = knownAcc;
     return st;
   }
 
@@ -1767,6 +2035,38 @@
       return;
     }
     pendingCreate = null;
+    // a2) "skool.com alan adındaki şirketi araştır ve formu doldur": yeni şirket. Alan adı kutusuyla aynı yol;
+    //     eski form ve eski sohbet temizlenir, araştırma SADECE bu alan adıyla yapılır.
+    var cmdDomain = plain ? domainCommand(text) : "";
+    if (cmdDomain) {
+      chatInput.value = ""; autoGrow();
+      aiDomain.value = cmdDomain;
+      doMagic(text);
+      return;
+    }
+    // a3) "Bu fırsat hangi firma için?" sorusuna cevap: yazılan adı PlusClouds hesaplarında ara.
+    if (oppAsk && plain && !isOppCommand(text) && text.split(/\s+/).length <= 8) {
+      addUserBubble(text, [], false);
+      chatInput.value = ""; autoGrow();
+      var ask = oppAsk; oppAsk = null;
+      if (NO_RE.test(text)) { addCrmNote(true, "Tamam, hesabı sonra seçebilirsiniz.", []); return; }
+      var num = /^\s*(\d)\s*$/.exec(text);
+      if (num && ask.choices && ask.choices[+num[1] - 1]) { pickOppAccount(ask.choices[+num[1] - 1], ask.saveAfter); return; }
+      if (ask.choices && ask.choices.length === 1 && YES_RE.test(text)) { pickOppAccount(ask.choices[0], ask.saveAfter); return; }
+      var asked = text.replace(/\s+(i[çc]in|firmas[ıi]|şirketi|sirketi|hesab[ıi])\s*[.!?]*$/i, "").replace(/[.!?]+$/, "").trim();
+      findOppAccount(asked, ask.saveAfter, true);
+      return;
+    }
+    oppAsk = null;
+    // b0) Fırsat formu açıkken kısa bir kayıt komutu: fırsatı oluştur.
+    if (panelMode === "opp" && plain && isOppCommand(text) && text.split(/\s+/).length <= 6) {
+      addUserBubble(text, [], false);
+      chatInput.value = ""; autoGrow();
+      history.push({ role: "user", text: text });
+      history.push({ role: "assistant", text: "(Fırsat PlusClouds'ta oluşturuluyor; sonuç sohbete yazıldı.)" });
+      sendOpportunity(true);
+      return;
+    }
     // b) Kısa bir komut ("sisteme kaydet", "hesabı oluştur") ve form dolu: modeli beklemeden hemen oluştur.
     if (plain && isCreateCommand(text) && text.split(/\s+/).length <= 6 && $("account_name").value.trim()) {
       addUserBubble(text, [], false);
@@ -1815,6 +2115,11 @@
       var outcome = [];
       var filled = [];
       if (resp.card) {
+        if (panelMode === "opp") { setMode("account"); setTab("account"); }   // kartvizit = yeni hesap
+        // Yeni kartvizit = yeni şirket: eski formun, eski CRM sonucunun izi kalmasın.
+        var prevName = $("account_name").value.trim();
+        clearAccountForm(true);
+        if (prevName && normName(prevName) !== normName(realCompany(resp.card) || resp.card.full_name || "")) history = [];
         lastCard = resp.card;
         fillForm(resp.card);
         filled.push("kartvizit bilgileri");
@@ -1825,18 +2130,27 @@
         botText += "\n(Forma yazılanlar: " + JSON.stringify(resp.form) + ")";
       }
       if (filled.length) outcome.push({ ok: true, text: "✓ Forma yazıldı: " + filled.join(", ") });
+      // Fırsat bloğu: Fırsatlar sekmesine geç, fırsat formunu doldur, hesabı bul.
+      var opp = null;
+      var userSaid = (text || "") + " " + (resp.transcript || "");
+      var saveOpp = !!resp.opportunity && OPP_SAVE_RE.test(userSaid) && !/(nasıl|nasil|neden|niye)/i.test(userSaid);
+      if (resp.opportunity) {
+        opp = applyOpp(resp.opportunity, saveOpp, userSaid);
+        botText += "\n(Fırsat formuna yazılanlar: " + JSON.stringify(resp.opportunity) + ")";
+        if (opp.done.length) outcome.push({ ok: true, text: "✓ Fırsat formuna yazıldı: " + opp.done.join(", ") });
+      }
       // Kullanıcı (yazarak/sesle) kaydetmeyi istediyse: cevap gösterildikten sonra PlusClouds'ta oluşturulur.
       // Güvenlik (prompt injection): modelin [[HESAP_OLUSTUR]] işareti TEK BAŞINA yetmez; kullanıcının bu
       // mesajda kendisinin kaydetme/oluşturma istemiş olması gerekir. Böylece okunan bir web sayfası
       // "hesap oluştur" yazdırarak PlusClouds'a kayıt açtıramaz.
-      var userSaid = (text || "") + " " + (resp.transcript || "");
-      var wantsCreate = isCreateCommand(text) || (resp.transcript && isCreateCommand(resp.transcript)) ||
-        (resp.create_account && CREATE_INTENT_RE.test(userSaid));
-      if (!filled.length && !wantsCreate && CLAIM_RE.test(resp.reply || "")) {
+      var wantsCreate = !opp && (isCreateCommand(text) || (resp.transcript && isCreateCommand(resp.transcript)) ||
+        (resp.create_account && CREATE_INTENT_RE.test(userSaid)));
+      // Fırsat: sadece kullanıcı kendisi "kaydet / oluştur / gönder" dediyse CRM'e gönderilir ("ekle" = sadece doldur).
+      if (!opp && !filled.length && !wantsCreate && CLAIM_RE.test(resp.reply || "")) {
         outcome.push({ ok: false, text: "⚠ Form aslında değişmedi. \"Formu doldur\" diye tekrar isteyin." });
       }
-      if (!wantsCreate && CREATE_CLAIM_RE.test(resp.reply || "")) {
-        outcome.push({ ok: false, text: "⚠ Hesap aslında oluşturulmadı. Oluşturmak için \"sisteme kaydet\" deyin." });
+      if (!opp && !wantsCreate && CREATE_CLAIM_RE.test(resp.reply || "")) {
+        outcome.push({ ok: false, text: "⚠ Hesap aslında oluşturulmadı. Oluşturmak için \"hesabı oluştur\" deyin." });
       }
       resp.outcome = outcome;
       var autoCard = !!resp.card;   // kart okunduysa şirket araştırılır (tek başına CRM'e GÖNDERMEZ)
@@ -1847,7 +2161,9 @@
       setBusy(false, "");
       // Kart okunduysa önce şirketi araştır (resmi site + açıklama); kaydet dendiyse sonra oluştur.
       var research = autoCard ? researchCompany() : Promise.resolve();
-      if (wantsCreate) research.then(createFromChat);
+      if (wantsCreate) research.then(panelMode === "opp" ? function () { sendOpportunity(true); } : createFromChat);
+      // Hesap applyOpp içinde bulunur: tek eşleşme → seçilir; birden çok / hiç → sohbette sorulur.
+      // Kaydet dendiyse hesap kesinleşince gönderilir.
     }).catch(function (err) {
       setBusy(false, "");
       if (audioBlob && !text) bubble.body.textContent = "(sesli mesaj)";
@@ -1874,24 +2190,40 @@
   // Alan adı yazılınca: sohbete düşer, sunucu siteyi açıp şirketi tanır ve araştırır, form dolar.
   // Hiçbir şey CRM'e gönderilmez; kaydetmek için kullanıcı ayrıca "sisteme kaydet" demeli.
   var magicRunning = false;
-  function doMagic() {
+  // Sohbet mesajı bir alan adını araştırma/doldurma isteği mi? Öyleyse alan adını döner.
+  function domainCommand(t) {
+    if (!/(araştır|arastir|doldur|incele|tanı|tani|bilgi|hesap)/i.test(t) || t.split(/\s+/).length > 15) return "";
+    var m = t.match(/(^|[\s(,"'])((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})(?=$|[\s\/?#),.'"'’])/i);
+    var d = m ? cleanDomain(m[2]) : "";
+    return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) ? d : "";
+  }
+  function doMagic(userText) {
     if (magicRunning) return;
     var d = cleanDomain(aiDomain.value);
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) { aiSay("Geçerli bir alan adı yazın (ör. ornek.com).", true); aiDomain.focus(); return; }
     aiDomain.value = d;
     lastMagic = d;
-    // Formda başka bir şirketin alan adı varsa bu artık yeni bir şirket: eski kartın bilgisi karışmasın.
+    if (panelMode === "opp") { setMode("account"); setTab("account"); }   // alan adı = yeni hesap
+    // Yeni alan adı = YENİ şirket: eski ad, açıklama, telefon, etiketler, CRM sonucu ve sohbet geçmişi silinir.
+    // Tek istisna: kullanıcı hesap adını KENDİSİ yazdıysa ve formda başka bir alan adı yoksa (aynı şirket).
+    var prevDomain = cleanDomain($("domain").value);
+    var ownName = $("account_name").value.trim() && $("account_name").dataset.src === "siz";
+    if (!(ownName && (!prevDomain || prevDomain === d) && !sentFor)) clearAccountForm();
     setVal("domain", d, "siz");
     if (!$("account_type").value) setVal("account_type", "corporate", "siz");
-    addUserBubble(d + " alan adındaki şirketi araştır ve formu doldur.", [], false);
+    var said = typeof userText === "string" && userText ? userText : d + " alan adındaki şirketi araştır ve formu doldur.";
+    addUserBubble(said, [], false);
     magicRunning = true; aiMagic.disabled = true;
     aiSay("Araştırılıyor… Sonuç asistan penceresinde görünecek.");
     researchCompany({ domain: d, identify: true }).then(function () {
+      var found = $("account_name").value.trim();
+      history.push({ role: "user", text: said });
+      history.push({ role: "assistant", text: found ? "(" + d + " araştırıldı: " + found + ". Form bu şirketle dolduruldu.)" : "(" + d + " sitesinden şirket bulunamadı.)" });
       magicRunning = false; aiMagic.disabled = false;
       aiSay($("account_name").value.trim() ? "Bitti. Alanları kontrol edin." : "Şirket bulunamadı; ayrıntı asistan penceresinde.", !$("account_name").value.trim());
     });
   }
-  aiMagic.addEventListener("click", doMagic);
+  aiMagic.addEventListener("click", function () { doMagic(); });
   aiDomain.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); doMagic(); } });
   // Yapıştırınca ya da kutudan çıkınca da (geçerli bir alan adıysa) kendiliğinden başlar.
   var lastMagic = "";
@@ -1915,7 +2247,7 @@
 
   // ---- Ses: konuşurken yazı kutuya canlı düşer ve HER CÜMLE BİTİNCE ANINDA düzeltilir ----
   // 1) Tarayıcının Türkçe konuşma tanıması (Chrome / Safari) canlı yazı verir; aynı anda ses de kaydedilir.
-  // 2) Her biten cümle (kısa bir beklemeyle toplu halde) Gemini'ye gider; yanlış duyulan kelimeler
+  // 2) Her biten cümle (kısa bir beklemeyle toplu halde) GLM 5.3 Flash'a gider; yanlış duyulan kelimeler
   //    (şirket/kişi adları vb.) formdaki isimler ve son mesajlar dikkate alınarak hemen düzeltilir.
   // 3) 🎤'a tekrar basınca: ses + yazı birlikte son kez kontrol edilir ("Geri al" ile eski yazıya dönülür).
   // 4) Konuşurken Gönder'e basılırsa: dinleme durur, bekleyen düzeltmeler bitince DÜZELTİLMİŞ metin gönderilir.
@@ -1967,7 +2299,7 @@
     return segments.filter(function (s) { return s.fixed == null; }).length;
   }
 
-  // ---- Anında düzeltme: biten cümleleri toplu halde Gemini'ye gönder ----
+  // ---- Anında düzeltme: biten cümleleri toplu halde GLM 5.3 Flash'a gönder ----
   function scheduleFix() {
     clearTimeout(fixTimer);
     fixTimer = setTimeout(runFix, FIX_DELAY_MS);
@@ -2069,19 +2401,9 @@
         chatStatus.textContent = "Mikrofon izni verilmedi. Adres çubuğundan mikrofona izin verip tekrar deneyin.";
       });
     } else {
-      if (!micSupported()) {
-        chatStatus.textContent = "Mikrofon bu adreste açılamıyor. Mac'te http://localhost:8000 adresini kullanın.";
-        return;
-      }
-      startSideRecorder().then(function (ok) {
-        if (!ok) { chatStatus.textContent = "Mikrofon açılamadı."; return; }
-        listening = true;
-        micUi(true, "Kaydediliyor…");
-        startTimer("Kaydediliyor");
-        chatStatus.textContent = "";
-      }, function () {
-        chatStatus.textContent = "Mikrofon izni verilmedi. Adres çubuğundan mikrofona izin verip tekrar deneyin.";
-      });
+      // Konuşmayı tarayıcı yazıya çevirir, GLM 5.3 Flash düzeltir. Tarayıcı bunu desteklemiyorsa ses kaydı işe yaramaz.
+      chatStatus.textContent = "Bu tarayıcı konuşmayı yazıya çeviremiyor. Sayfayı Google Chrome ile açıp tekrar deneyin.";
+      return;
     }
   }
 
@@ -2111,9 +2433,9 @@
         listening = false;
         chatStatus.textContent = "Mikrofon izni verilmedi. Adres çubuğundan mikrofona izin verip tekrar deneyin.";
       } else {
-        // Ör. "network" veya Safari'de dikte kapalı: kayıt devam eder, bitince Gemini yazıya çevirir.
-        useBrowserSR = false;
-        recTime.textContent = "Kaydediliyor (yazı bitince gelecek)…";
+        // Ör. "network" veya Safari'de dikte kapalı: dinleme durur, kullanıcı tekrar dener.
+        listening = false;
+        chatStatus.textContent = "Tarayıcı konuşmayı yazıya çeviremedi (" + e.error + "). Mikrofona basıp tekrar deneyin.";
       }
     };
     recog.onend = function () {
@@ -2203,6 +2525,10 @@
     if (lastCard && lastCard.company) parts.push(lastCard.company);
     if (lastCard && lastCard.full_name) parts.push(lastCard.full_name);
     var ctx = parts.length ? "Formdaki isimler: " + parts.join(", ") + "\n" : "";
+    // Bilinen müşteri adları: konuşmada farklı duyulursa ("Softo Diff IQ") doğru yazım kullanılsın.
+    var known = recentAccounts().map(function (a) { return a.name; });
+    if (oppAccount && known.indexOf(oppAccount.name) < 0) known.unshift(oppAccount.name);
+    if (known.length) ctx += "Bilinen müşteri adları (benzer duyulursa bu yazımla yaz): " + known.slice(0, 8).join(", ") + "\n";
     var recent = history.slice(-2).map(function (h) { return (h.role === "user" ? "Kullanıcı: " : "Asistan: ") + h.text.slice(0, 300); });
     if (recent.length) ctx += "Son mesajlar:\n" + recent.join("\n");
     return ctx;
@@ -2211,11 +2537,16 @@
   function correctSpeech(base, raw, blob) {
     var liveFixed = dictText(false);
     setBusy(true, raw ? "Yazı son kez kontrol ediliyor…" : "Konuşmanız yazıya çevriliyor…");
-    var audioP = blob && (Date.now() - recStart) / 1000 <= MAX_REC_SECONDS + 2 ? toWav(blob).catch(function () { return null; }) : Promise.resolve(null);
-    audioP.then(function (wav) {
-      if (!wav && !raw) throw new Error("Ses kaydı işlenemedi.");
+    // Tarayıcının yazıya çevirdiği metni sunucuda GLM 5.3 Flash düzeltir. Ses dosyası hiçbir yere gönderilmez.
+    if (!raw) {
+      setBusy(false, "");
+      chatInput.value = base; autoGrow();
+      chatStatus.textContent = "Konuşma yazıya çevrilemedi. Mikrofona basıp tekrar konuşun.";
+      sendAfterFix = false;
+      return;
+    }
+    Promise.resolve().then(function () {
       var data = new FormData();
-      if (wav) data.append("audio", wav, "ses.wav");
       data.append("hint", liveFixed || raw);
       data.append("context", speechContext());
       return fetch("/transcribe", { method: "POST", body: data });
@@ -2318,7 +2649,12 @@
     openBtn.setAttribute("aria-expanded", "false");
     openBtn.focus();
   }
-  openBtn.addEventListener("click", function () { openPanel(false); });
+  openBtn.addEventListener("click", function () { if (panelMode !== "account") setMode("account"); openPanel(false); });
+  // (Fırsat düğmesi aşağıda, Fırsat Oluştur bölümünde.)
+  $("open-opp").addEventListener("click", function () {
+    startOpportunity(null);
+    setTimeout(function () { $("opp-account-q").focus(); }, 60);
+  });
   overlayEl.addEventListener("click", closePanel);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || !panelEl.classList.contains("open")) return;
@@ -2327,8 +2663,548 @@
   });
 
 
+
+  // ================= Fırsat Oluştur =================
+  // PlusClouds'ta bir hesaba bağlı satış fırsatı açar (POST /api/crm/opportunity → PlusClouds /crm/opportunities).
+  // Sadece kullanıcı "Fırsatı CRM'e gönder"e basınca ya da sohbette "fırsatı kaydet" deyince gönderilir.
+  var oppForm = $("opp-form"), oppBox = $("opp-result"), oppSend = $("opp-send"), oppIntro = $("opp-intro");
+  var oppQ = $("opp-account-q"), oppList = $("opp-account-list"), oppSel = $("opp-account-sel");
+  var oppTagsBox = $("opp-tags"), oppTagInput = $("opp-tag-input");
+  var panelTitle = $("panel-title"), panelSub = $("panel-sub");
+  var PANEL_TEXT = {
+    account: ["Hesap Oluştur", panelSub.textContent],
+    opp: ["Fırsat Oluştur", "Fırsatın ait olduğu hesabı seçin ve alanları doldurun."]
+  };
+  var oppAccount = null;   // { id, name }
+  var oppTags = [];
+  var oppDone = false;     // bu form zaten gönderildi mi? (çift kayıt olmasın)
+  var OPP_CMD_RE = /(f[ıi]rsat\S*\s+(\S+\s+)?(oluştur(?!ma)|kaydet|kayıt et|aç|ekle|gönder))/i;
+  function isOppCommand(t) {
+    if (!t) return false;
+    if (/(nasıl|nasil|neden|niye|oluşturdun|kaydettin|oluşturuldu)/i.test(t)) return false;
+    return OPP_CMD_RE.test(t) || isCreateCommand(t);
+  }
+  var OPP_SAVE_RE = /(kaydet|kayıt et|oluştur(?!ma)|gönder|sisteme|crm)/i;
+  var lastAccount = null;  // bu oturumda en son açılan / bulunan hesap { id, name }
+  function normName(t) { return String(t || "").toLocaleLowerCase("tr").replace(/[^0-9a-zçğıöşü]/g, ""); }
+  function oppState() {
+    var st = {};
+    if (oppAccount) st.account = oppAccount.name;
+    var d = oppData();
+    ["name", "stage", "type", "description", "source", "deadline", "income", "probability"].forEach(function (k) {
+      if (d[k] != null && d[k] !== "" && !(typeof d[k] === "number" && isNaN(d[k]))) st[k] = d[k];
+    });
+    if (oppTags.length) st.tags = oppTags.slice();
+    return st;
+  }
+  // Modelin [[FIRSAT]] bloğunu forma yazar. Dönüş: { done: [doldurulan alanlar], accountName }
+  // Hesap ayrıca bulunur (resolveOppAccount); saveAfter: kullanıcı "kaydet" dediyse hesap kesinleşince gönderilir.
+  function applyOpp(o, saveAfter, userSaid) {
+    setTab("opp");
+    if (panelMode !== "opp" || oppDone) startOpportunity(null, null, true); else openPanel(true);
+    var done = [];
+    var put = function (id, v, label) {
+      if (v === undefined || v === null || v === "") return;
+      $(id).value = String(v);
+      done.push(label);
+    };
+    put("opp-name", o.name, "Fırsat adı");
+    if (o.stage) put("opp-stage", o.stage, "Aşama");
+    if (o.type) put("opp-type", o.type, "Tür");
+    put("opp-desc", o.description, "Açıklama");
+    put("opp-source", o.source, "Kaynak");
+    put("opp-deadline", o.deadline, "Bitiş tarihi");
+    put("opp-income", o.income, "Tutar");
+    put("opp-prob", o.probability, "Olasılık");
+    if (Array.isArray(o.tags) && o.tags.length) { o.tags.forEach(addOppTag); renderOppTags(); done.push("Etiketler"); }
+    var name = (o.account || "").trim();
+    // Sohbetteki cevap balonundan SONRA çalışsın (notlar doğru sırada görünsün).
+    Promise.resolve().then(function () { resolveOppAccount(name, saveAfter, userSaid); });
+    return { done: done, accountName: name };
+  }
+
+  // ---- Fırsatın hesabını bulma ----
+  // Kullanıcı doğrudan Fırsatlar'dan gelirse hesap belli değildir. Sırayla:
+  //  1) Notta/sözde firma adı varsa PlusClouds hesaplarında aranır: tek eşleşme → seçilir (sohbette yazılır),
+  //     birden çok → sohbette tıklanabilir seçenekler, hiç → "bulunamadı, önce hesabı oluşturun" seçeneği.
+  //  2) Firma adı yoksa sohbette "Bu fırsat hangi firma için?" diye sorulur; cevap aynı aramadan geçer.
+  //  3) Formda "Son hesaplar" çipleri (bu tarayıcıda seçilen/oluşturulan hesaplar) tek dokunuşla seçilir.
+  // Hesap kesinleşmeden fırsat ASLA gönderilmez.
+  var oppAsk = null;   // { saveAfter, choices: [{id,name}] } — "hangi firma?" sorusu cevap bekliyor
+  var RECENT_KEY = "kartvizit.sonHesaplar";
+  function recentAccounts() {
+    try {
+      var list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      return Array.isArray(list) ? list.filter(function (a) { return a && a.id && a.name; }) : [];
+    } catch (_) { return []; }
+  }
+  function rememberAccount(acc) {
+    if (!acc || !acc.id || !acc.name) return;
+    var list = recentAccounts().filter(function (a) { return a.id !== acc.id; });
+    list.unshift({ id: acc.id, name: acc.name });
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 6))); } catch (_) {}
+    renderRecent();
+  }
+  function renderRecent() {
+    var box = $("opp-recent");
+    box.innerHTML = "";
+    var list = recentAccounts();
+    if (oppAccount || !list.length) { box.hidden = true; return; }
+    box.appendChild(el("span", null, "Son hesaplar:"));
+    list.forEach(function (a) {
+      var b = el("button", "qchip", a.name);
+      b.type = "button";
+      b.title = a.name + " hesabını seç";
+      b.addEventListener("click", function () { setOppAccount({ id: a.id, name: a.name }); $("opp-name").focus(); });
+      box.appendChild(b);
+    });
+    box.hidden = false;
+  }
+  // Kullanıcı bu adı kendisi söyledi/yazdı mı? (Model başka bir şirketi uydurmuş olabilir.)
+  function saidByUser(name, said) {
+    var s2 = normName(said);
+    if (!s2) return false;
+    return String(name).split(/\s+/).some(function (w) { var n = normName(w); return n.length >= 3 && s2.indexOf(n) >= 0; });
+  }
+  function resolveOppAccount(name, saveAfter, userSaid) {
+    if (oppAccount && (!name || normName(oppAccount.name) === normName(name))) {
+      if (saveAfter) sendOpportunity(true);
+      return;
+    }
+    if (!name) { askOppAccount(saveAfter); return; }
+    findOppAccount(name, saveAfter, saidByUser(name, userSaid));
+  }
+  function ensureOppPanel() {
+    if (panelMode !== "opp") { setTab("opp"); setMode("opp"); }
+    openPanel(true);
+  }
+  // Hesabı seç, sohbette söyle; kaydet dendiyse gönder.
+  function pickOppAccount(a, saveAfter) {
+    oppAsk = null;
+    ensureOppPanel();
+    setOppAccount({ id: a.id, name: a.name });
+    addCrmNote(true, "✓ Fırsatın hesabı: " + a.name, [saveAfter ? null : "Yanlışsa formdaki “Değiştir” düğmesine basın."], a.id);
+    if (saveAfter) sendOpportunity(true);
+  }
+  // Sohbete tıklanabilir hesap seçenekleri ekler.
+  function choiceNote(title, lines, items, saveAfter, extra) {
+    var m = addCrmNote(false, title, lines);
+    var row = el("div", "msg-choices");
+    items.forEach(function (a, i) {
+      var b = el("button", "qchip", (items.length > 1 ? (i + 1) + ". " : "") + a.name);
+      b.type = "button";
+      b.addEventListener("click", function () { pickOppAccount(a, saveAfter); });
+      row.appendChild(b);
+    });
+    (extra || []).forEach(function (b) { row.appendChild(b); });
+    if (row.childNodes.length) m.appendChild(row);
+    oppAsk = { saveAfter: saveAfter, choices: items };
+    scrollChat();
+    return m;
+  }
+  function askOppAccount(saveAfter) {
+    ensureOppPanel();
+    var list = recentAccounts();
+    if (lastAccount) list = [lastAccount].concat(list.filter(function (a) { return a.id !== lastAccount.id; }));
+    list = list.slice(0, 5);
+    choiceNote("Bu fırsat hangi firma için?",
+      ["Firma adını yazın ya da söyleyin; PlusClouds'ta arayıp bulayım." + (list.length ? " Ya da son hesaplardan birine dokunun:" : "")],
+      list, saveAfter);
+    chatInput.focus();
+  }
+  // "Hesap kutusundan ara": formdaki arama kutusuna götürür.
+  function searchBoxButton() {
+    var b = el("button", "qchip", "Hesap kutusundan ara");
+    b.type = "button";
+    b.addEventListener("click", function () {
+      ensureOppPanel();
+      if (oppAccount) setOppAccount(null);
+      oppQ.value = "";
+      oppList.hidden = true;
+      oppQ.scrollIntoView({ behavior: "smooth", block: "center" });
+      oppQ.focus();
+    });
+    return b;
+  }
+  function createAccountButton(name) {
+    var b = el("button", "qchip", "“" + name + "” hesabını oluştur");
+    b.type = "button";
+    b.addEventListener("click", function () {
+      oppAsk = null;
+      oppKeepDraft = true;   // dikte edilen fırsat bilgileri kaybolmasın
+      setMode("account"); setTab("account");
+      clearAccountForm(true);
+      setVal("account_name", name, "siz");
+      openPanel(true);
+      addCrmNote(true, "Hesap formuna “" + name + "” yazıldı", [
+        "Gerekirse alan adını yazın, sonra “hesabı oluştur” deyin.",
+        "Hesap oluşunca “Bu hesaba fırsat ekle” düğmesine basın; fırsat bilgileriniz korunur."]);
+    });
+    return b;
+  }
+  // Adı PlusClouds hesaplarında arar. confident: adı kullanıcı kendisi söyledi (kaydet dendiyse onaysız seçilebilir).
+  function findOppAccount(name, saveAfter, confident) {
+    ensureOppPanel();
+    setOppAccount(null);
+    oppQ.value = name;
+    var canPick = confident || !saveAfter;
+    var known = recentAccounts().concat(lastAccount ? [lastAccount] : []).filter(function (a) { return normName(a.name) === normName(name); })[0];
+    if (known && canPick) { pickOppAccount(known, saveAfter); return Promise.resolve(true); }
+    var wait = addCrmNote(true, "“" + name + "” PlusClouds'ta aranıyor…", []);
+    wait.classList.add("pending");
+    return fetch("/api/crm/accounts/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: name })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        wait.remove();
+        if (res.error) throw new Error(res.error);
+        var all = (res.items || []).map(function (a) { return { id: a.id, name: a.name, fuzzy: !!a.fuzzy }; });
+        var fuzzy = all.filter(function (a) { return a.fuzzy; });
+        var items = all.filter(function (a) { return !a.fuzzy; });
+        if (!items.length && fuzzy.length) {
+          // Birebir yok, benzer adlar var (konuşma tanıma adı farklı yazmış olabilir).
+          var best = res.best ? fuzzy.filter(function (a) { return a.id === res.best; })[0] : null;
+          if (best && !saveAfter) {
+            pickOppAccount(best, false);
+            addCrmNote(true, "\u201c" + name + "\u201d \u2192 \u201c" + best.name + "\u201d olarak eşleştirdim", ["Yanlışsa formdaki \u201cDeğiştir\u201d düğmesine basın."]);
+            return true;
+          }
+          if (best) {
+            choiceNote("\u201c" + best.name + "\u201d mi demek istediniz?", ["\u201c" + name + "\u201d adında hesap yok ama bu çok benziyor. Doğruysa dokunun ya da \u201cevet\u201d yazın; fırsat hemen kaydedilir."], [best], saveAfter);
+            return false;
+          }
+          choiceNote("Bunu mu demek istediniz?", ["\u201c" + name + "\u201d adında hesap yok. Benzer adlar aşağıda: doğru olana dokunun ya da numarasını yazın. Hiçbiri değilse hesap adını buraya yazın ya da Hesap kutusundan arayın."],
+            fuzzy, saveAfter, [searchBoxButton(), createAccountButton(name)]);
+          return false;
+        }
+        var exact = items.filter(function (a) { return normName(a.name) === normName(name); });
+        var single = exact.length === 1 ? exact[0] : (items.length === 1 ? items[0] : null);
+        if (single && canPick) { pickOppAccount(single, saveAfter); return true; }
+        if (single) {
+          choiceNote("Bu fırsat " + single.name + " için mi?", ["Doğruysa dokunun ya da “evet” yazın; değilse firma adını yazın."], [single], saveAfter);
+          return false;
+        }
+        if (items.length) {
+          var shown = (exact.length ? exact : items).slice(0, 5);
+          choiceNote("Hangi " + name + "?", ["PlusClouds'ta birden çok hesap çıktı. Doğru olana dokunun (ya da numarasını yazın):"], shown, saveAfter);
+          return false;
+        }
+        choiceNote("“" + name + "” bulunamadı",
+          ["Bu isimde bir hesap yok" + (res.complete === false ? " (hesapların hepsine bakılamadı)" : "") + ". İsterseniz hesap adını buraya yazın ya da Hesap kutusundan arayarak seçin."],
+          [], saveAfter, [searchBoxButton(), createAccountButton(name)]);
+        return false;
+      })
+      .catch(function (err) {
+        wait.remove();
+        choiceNote("Hesap aranamadı", [(err && err.message ? err.message : "Sunucuya ulaşılamadı.") + " Formdaki Hesap kutusundan elle seçin ya da adı tekrar yazın."], [], saveAfter);
+        return false;
+      });
+  }
+  function currentName() {
+    return panelMode === "opp" ? (oppAccount ? oppAccount.name : "") : $("account_name").value.trim();
+  }
+
+  function setMode(m) {
+    panelMode = m;
+    form.hidden = m !== "account";
+    oppForm.hidden = m !== "opp";
+    panelTitle.textContent = PANEL_TEXT[m][0];
+    panelSub.textContent = PANEL_TEXT[m][1];
+    updateQuick();
+  }
+  function setOppAccount(acc) {
+    oppAccount = acc;
+    oppSel.innerHTML = "";
+    if (acc) {
+      oppSel.appendChild(el("strong", null, acc.name));
+      var ch = el("button", "link", "Değiştir");
+      ch.type = "button";
+      ch.addEventListener("click", function () { setOppAccount(null); oppQ.value = ""; oppQ.focus(); });
+      oppSel.appendChild(ch);
+    }
+    oppSel.hidden = !acc;
+    oppQ.hidden = !!acc;
+    oppList.hidden = true;
+    if (acc) { oppAsk = null; rememberAccount(acc); } else renderRecent();
+    updateQuick();
+  }
+  function resetOpp() {
+    oppForm.reset();
+    oppTags = []; renderOppTags();
+    setOppAccount(null);
+    oppIntro.hidden = true;
+    oppBox.hidden = true;
+    oppDone = false;
+    oppSend.disabled = false;
+    oppSend.textContent = OPP_BTN_LABEL;
+  }
+  // acc: { id, name } ya da null (hesabı kullanıcı arar). intro: üstte gösterilecek kısa not.
+  // keep: dikte edilmiş fırsat taslağını silme (sadece hesabı değiştir).
+  var oppKeepDraft = false;
+  function startOpportunity(acc, intro, fresh) {
+    var keep = !fresh && oppKeepDraft && !oppDone && !!$("opp-name").value.trim();
+    oppKeepDraft = false;
+    if (keep) { oppIntro.hidden = true; oppBox.hidden = true; setOppAccount(null); } else resetOpp();
+    if (acc) setOppAccount(acc);
+    if (intro && acc) {
+      oppIntro.innerHTML = "";
+      oppIntro.appendChild(document.createTextNode("✓ " + intro + " "));
+      oppIntro.appendChild(accountLink(acc.id, "PlusClouds'ta aç"));
+      oppIntro.appendChild(el("div", null, keep ? "Fırsat bilgileriniz korundu; kontrol edip \u201cfırsatı kaydet\u201d deyin." : "Şimdi bu hesaba bağlı fırsatı doldurun."));
+      oppIntro.hidden = false;
+    }
+    setMode("opp");
+    openPanel(true);
+    var sc = oppForm.querySelector(".content"); if (sc) sc.scrollTop = 0;
+  }
+  // Sayfadaki sekmeler (PlusClouds'taki Customers / Opportunities gibi): her sekmenin kendi düğmesi ve formu var.
+  function setTab(t) {
+    var acc = t === "account";
+    $("tab-acc").classList.toggle("active", acc); $("tab-acc").setAttribute("aria-selected", acc);
+    $("tab-opp").classList.toggle("active", !acc); $("tab-opp").setAttribute("aria-selected", !acc);
+    openBtn.hidden = !acc; $("open-opp").hidden = acc;
+  }
+  $("tab-acc").addEventListener("click", function () { setTab("account"); });
+  $("tab-opp").addEventListener("click", function () { setTab("opp"); });
+  // Hesap açıldıktan sonra gösterilen "Bu hesaba fırsat ekle" düğmesi.
+  function addOppButton(acc, intro) {
+    lastAccount = acc;
+    rememberAccount(acc);
+    var b = el("button", "primary", "Bu hesaba fırsat ekle →");
+    b.type = "button";
+    b.addEventListener("click", function () {
+      setTab("opp");
+      startOpportunity(acc, intro);
+      setTimeout(function () { $("opp-name").focus(); }, 60);
+    });
+    return b;
+  }
+
+  // ---- Hesap arama ----
+  var oppTimer = null, oppSeq = 0;
+  oppQ.addEventListener("input", function () {
+    clearTimeout(oppTimer);
+    var q = oppQ.value.trim();
+    if (q.length < 2) { oppList.hidden = true; return; }
+    oppTimer = setTimeout(function () { searchAccounts(q); }, 350);
+  });
+  function searchAccounts(q) {
+    var seq = ++oppSeq;
+    oppList.innerHTML = "";
+    oppList.appendChild(el("p", null, "Aranıyor… (ilk aramada PlusClouds'taki hesaplar tarandığı için biraz sürebilir)"));
+    oppList.hidden = false;
+    fetch("/api/crm/accounts/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: q })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (seq !== oppSeq) return;   // daha yeni bir arama başladı
+        oppList.innerHTML = "";
+        if (res.error) oppList.appendChild(el("p", null, "Hesaplar okunamadı: " + res.error));
+        if ((res.items || []).some(function (a) { return a.fuzzy; })) oppList.appendChild(el("p", null, "Birebir yok. Bunu mu demek istediniz?"));
+        (res.items || []).forEach(function (a) {
+          var b = el("button", null, a.name);
+          b.type = "button";
+          b.setAttribute("role", "option");
+          b.addEventListener("click", function () { setOppAccount({ id: a.id, name: a.name }); $("opp-name").focus(); });
+          oppList.appendChild(b);
+        });
+        if (!res.error && !(res.items || []).length) oppList.appendChild(el("p", null, "Bu adla hesap bulunamadı."));
+        if (!res.complete && !res.error) oppList.appendChild(el("p", null, "Not: hesapların hepsine bakılamadı; aradığınız yoksa adı biraz daha yazın."));
+      })
+      .catch(function () {
+        if (seq !== oppSeq) return;
+        oppList.innerHTML = "";
+        oppList.appendChild(el("p", null, "Sunucuya ulaşılamadı. Uygulama terminalde çalışıyor mu?"));
+      });
+  }
+
+  // ---- Etiketler ----
+  function renderOppTags() {
+    Array.prototype.slice.call(oppTagsBox.querySelectorAll(".chip")).forEach(function (c) { c.remove(); });
+    oppTags.forEach(function (t, i) {
+      var chip = el("span", "chip", t);
+      var x = el("button", null, "×");
+      x.type = "button";
+      x.setAttribute("aria-label", t + " etiketini kaldır");
+      x.addEventListener("click", function () { oppTags.splice(i, 1); renderOppTags(); oppTagInput.focus(); });
+      chip.appendChild(x);
+      oppTagsBox.insertBefore(chip, oppTagInput);
+    });
+  }
+  function addOppTag(t) {
+    t = String(t).trim().replace(/,$/, "");
+    var low = t.toLocaleLowerCase("tr");
+    if (t && !oppTags.some(function (x) { return x.toLocaleLowerCase("tr") === low; })) oppTags.push(t);
+  }
+  oppTagInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault(); addOppTag(oppTagInput.value); oppTagInput.value = ""; renderOppTags();
+    } else if (e.key === "Backspace" && !oppTagInput.value && oppTags.length) {
+      oppTags.pop(); renderOppTags();
+    }
+  });
+  oppTagInput.addEventListener("blur", function () {
+    if (oppTagInput.value.trim()) { addOppTag(oppTagInput.value); oppTagInput.value = ""; renderOppTags(); }
+  });
+  oppForm.addEventListener("submit", function (e) { e.preventDefault(); });
+  // Form değişince tekrar gönderilebilir (yeni fırsat olarak).
+  oppForm.addEventListener("input", function () {
+    if (!oppDone) return;
+    oppDone = false; oppSend.disabled = false; oppSend.textContent = OPP_BTN_LABEL;
+  });
+
+  // ---- Gönderme ----
+  function oppData() {
+    var v = function (id) { var x = $(id).value.trim(); return x || null; };
+    var num = function (id) {
+      var x = $(id).value.trim().replace(/\s/g, "").replace(/[$%]/g, "");
+      if (!x) return null;
+      // "50.000" / "50,000" (binlik) ve "12,5" (ondalık) yazımlarını tanı
+      if (/^\d{1,3}([.,]\d{3})+$/.test(x)) x = x.replace(/[.,]/g, "");
+      return Number(x.replace(",", "."));
+    };
+    return {
+      crm_account_id: oppAccount ? oppAccount.id : "",
+      account_name: oppAccount ? oppAccount.name : null,
+      name: $("opp-name").value.trim(),
+      stage: $("opp-stage").value,
+      type: $("opp-type").value,
+      description: v("opp-desc"),
+      source: v("opp-source"),
+      deadline: v("opp-deadline"),
+      income: num("opp-income"),
+      probability: num("opp-prob"),
+      tags: oppTags.slice()
+    };
+  }
+  function showOpp(ok, title, lines) {
+    oppBox.innerHTML = "";
+    oppBox.className = "crm-box " + (ok ? "ok" : "err");
+    oppBox.appendChild(el("h3", null, title));
+    lines.forEach(function (line) {
+      var p = el("p");
+      if (typeof line === "string") p.textContent = line; else p.appendChild(line);
+      oppBox.appendChild(p);
+    });
+    oppBox.hidden = false;
+    oppBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function sendOpportunity(fromChat) {
+    if (oppSend.disabled) {
+      if (fromChat) addCrmNote(false, oppDone ? "Bu fırsat zaten oluşturuldu" : "Fırsat şu an gönderiliyor", [oppDone ? "Yeni bir fırsat için formdaki alanları değiştirin." : "Sonucu bekleyin."]);
+      return;
+    }
+    var d = oppData();
+    if (!d.crm_account_id) {
+      showOpp(false, "Hesap seçilmedi", ["Fırsat bir müşteri hesabına bağlı olmalı. Yukarıdaki Hesap kutusundan seçin ya da sohbette firma adını yazın."]);
+      askOppAccount(true);   // seçilince kendiliğinden gönderilir
+      return;
+    }
+    var problem = !d.name ? "Fırsat adı boş."
+      : (d.income != null && (isNaN(d.income) || d.income < 0)) ? "Tutar sayı olmalı (ör. 50000)."
+      : (d.probability != null && (isNaN(d.probability) || d.probability < 0 || d.probability > 100)) ? "Olasılık 0 ile 100 arasında olmalı."
+      : null;
+    if (problem) {
+      showOpp(false, "Fırsat gönderilemedi", [problem]);
+      if (fromChat) addCrmNote(false, "⚠ Fırsat oluşturulamadı", [problem]);
+      return;
+    }
+    oppSend.disabled = true;
+    oppSend.textContent = "Gönderiliyor…";
+    var wait = addCrmNote(true, "PlusClouds'ta fırsat oluşturuluyor: " + d.name, []);
+    wait.classList.add("pending");
+    var accName = oppAccount.name;
+    fetch("/api/crm/opportunity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(d)
+    })
+      .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
+      .then(function (res) {
+        wait.remove();
+        var b = res.body;
+        if (!res.ok) {
+          var msg = b.message || "Bilinmeyen hata";
+          showOpp(false, "Fırsat oluşturulamadı", [msg]);
+          addCrmNote(false, "⚠ Fırsat oluşturulamadı", [msg]);
+          oppSend.disabled = false; oppSend.textContent = OPP_BTN_LABEL;
+          return;
+        }
+        if (!b.id) {
+          var unk = "PlusClouds cevap verdi ama fırsat id'si dönmedi. Tekrar göndermeden önce PlusClouds'ta Opportunities sayfasına bakın.";
+          showOpp(false, "⚠ Fırsatın oluştuğu belli değil", [unk]);
+          addCrmNote(false, "⚠ Fırsatın oluştuğu belli değil", [unk]);
+          oppDone = true; oppSend.textContent = "Gönderildi";
+          return;
+        }
+        var link = el("span", null, "Hesap: ");
+        link.appendChild(accountLink(b.crm_account_id, accName));
+        var title = "✓ Fırsat oluşturuldu: " + d.name;
+        showOpp(true, title, [link]);
+        if (b.linked === false) {
+          var warn = "PlusClouds fırsatı oluşturdu ama " + accName + " hesabına BAĞLAMADI. PlusClouds'ta Opportunities sayfasında fırsatı açıp Hesap alanını elle seçin.";
+          showOpp(false, "⚠ Fırsat oluştu, hesaba bağlanmadı: " + d.name, [warn]);
+          addCrmNote(false, "⚠ Fırsat oluştu ama hesaba bağlanmadı", [warn], b.crm_account_id);
+        } else {
+          addCrmNote(true, title, [b.linked ? accName + " hesabına bağlandı (kontrol edildi)." : accName + " hesabına gönderildi; bağlantı kontrol edilemedi, PlusClouds'ta bakın."], b.crm_account_id);
+        }
+        oppDone = true;
+        oppSend.textContent = "Gönderildi ✓";
+      })
+      .catch(function () {
+        wait.remove();
+        var msg = "Sunucuya ulaşılamadı. Uygulama terminalde çalışıyor mu? (Fırsat oluşmuş olabilir; tekrar göndermeden önce PlusClouds'a bakın.)";
+        showOpp(false, "Fırsat oluşturulamadı", [msg]);
+        addCrmNote(false, "⚠ Fırsat oluşturulamadı", [msg]);
+        oppSend.disabled = false; oppSend.textContent = OPP_BTN_LABEL;
+      });
+  }
+  var OPP_BTN_LABEL = oppSend.textContent;
+
+  // ---- Sıfırla: sohbeti ve iki formu da temizler (son hesaplar listesi kalır) ----
+  $("reset-all").addEventListener("click", function () {
+    if (busy) { chatStatus.textContent = "Asistan cevap yazıyor; bitince tekrar Sıfırla'ya basın."; return; }
+    clearAccountForm();            // hesap formu + sohbet geçmişi + bekleyen hesap işlemleri
+    aiDomain.value = ""; lastMagic = ""; aiSay("");
+    resetOpp();                    // fırsat formu
+    oppAsk = null; oppKeepDraft = false; pendingCreate = null; lastAccount = null;
+    Array.prototype.slice.call(chatLog.children).forEach(function (c) { if (c !== chatEmpty) c.remove(); });
+    chatEmpty.hidden = false;
+    pending = []; renderAttach();
+    chatInput.value = ""; autoGrow();
+    chatStatus.textContent = "";
+    updateQuick();
+    chatInput.focus();
+  });
+  oppSend.addEventListener("click", function () { sendOpportunity(false); });
+
+
+  // ================= Model bilgisi =================
+  // Her iş tek modelle yapılır: PlusClouds GLM 5.3 Flash. Model seçimi yok.
+  function fmtCost(c) {
+    if (c == null) return null;
+    if (c === 0) return "$0";
+    if (c < 0.0001) return "≈ $" + c.toFixed(6);
+    return "≈ $" + c.toFixed(4);
+  }
+  function modelMeta(resp) {
+    if (!resp || !resp.model) return null;
+    var parts = [resp.model];
+    if (resp.elapsed_ms != null) parts.push((resp.elapsed_ms / 1000).toFixed(1) + " sn");
+    if (resp.tokens_in != null) parts.push(resp.tokens_in + " + " + (resp.tokens_out || 0) + " token");
+    var c = fmtCost(resp.cost_usd);
+    parts.push(c ? c : "ücretsiz");
+    return el("div", "msg-model", "🧠 " + parts.join(" · "));
+  }
+
   // ================= Hazır sorular =================
-  // {ad} → formdaki hesap adı. "Sisteme kaydet" sadece formda hesap adı varken görünür.
+  // {ad} → formdaki hesap adı. "Hesabı oluştur" sadece formda hesap adı varken görünür.
   // Bağlam isteyen sorular boşa gönderilmez:
   //   data-need="photo" (Formu doldur): fotoğraf eklenmemişse fotoğraf seçici açılır.
   //   data-need="name" (Şirketi araştır vb.): formda ad da fotoğraf da yoksa soluk görünür;
@@ -2336,8 +3212,12 @@
   var quickSave = $("quick-save");
   var quickChips = Array.prototype.slice.call(document.querySelectorAll("#quick .qchip"));
   function updateQuick() {
-    var hasName = !!$("account_name").value.trim();
-    quickSave.hidden = !hasName;
+    var hasName = !!currentName();
+    quickSave.hidden = panelMode === "opp" ? !$("opp-name").value.trim() : !$("account_name").value.trim();
+    // Fırsat formunda düğme "Fırsatı oluştur" olur (hesap değil, fırsat kaydedilir).
+    var saveLabel = panelMode === "opp" ? "Fırsatı oluştur" : "Hesabı oluştur";
+    $("quick-save-label").textContent = saveLabel;
+    quickSave.setAttribute("data-q", saveLabel);
     quickChips.forEach(function (b) {
       var need = b.getAttribute("data-need");
       var missing = (need === "photo" && !pending.length) || (need === "name" && !hasName && !pending.length);
@@ -2347,6 +3227,7 @@
     });
   }
   form.addEventListener("input", updateQuick);
+  oppForm.addEventListener("input", updateQuick);
   form.addEventListener("reset", function () { setTimeout(updateQuick, 0); });
   // Fotoğraf eklenince/kaldırılınca ve form koddan doldurulunca da güncelle.
   new MutationObserver(updateQuick).observe(chatAttach, { childList: true });
@@ -2354,7 +3235,7 @@
   quickChips.forEach(function (b) {
     b.addEventListener("click", function () {
       if (busy) { chatStatus.textContent = "Asistan cevap yazıyor, biraz bekleyin."; return; }
-      var name = $("account_name").value.trim();
+      var name = currentName();
       var need = b.getAttribute("data-need");
       if (need === "photo" && !pending.length) {
         chatStatus.textContent = "Kartvizit fotoğrafını seçin; seçince bilgiler forma yazılacak.";

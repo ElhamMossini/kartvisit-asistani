@@ -1,107 +1,95 @@
 # Kartvizit Asistanı
 
-PlusClouds satış ekibi için iç araç. Kartvizitin fotoğrafı çekilir, yapay zeka kartı okur, şirketi internetten araştırır ve PlusClouds’taki **Create Account** formunun aynısı olan formu doldurur. Satışçı “Sisteme kaydet” deyince hesap mükerrer kontrolünden geçip PlusClouds CRM’de açılır.
+Kartvizit Asistanı, PlusClouds satış ekibi için hazırlanmış bir yardımcıdır. Fuarda, toplantıda ya da ziyarette aldığınız bir kartvizitin fotoğrafını çekersiniz; asistan kartı okur, şirketi araştırır ve müşteriyi PlusClouds CRM'e sizin yerinize kaydeder. Görüşmeden sonra da konuşarak o müşteri için bir satış fırsatı açabilirsiniz.
 
-Kurulum adımları için: **[KURULUM.md](KURULUM.md)**
+## Amacı
 
-## Akış
+- Kartvizitteki bilgileri elle yazma zahmetini ortadan kaldırmak.
+- Her müşteri kaydının açıklamasıyla, etiketleriyle ve doğru bilgilerle eksiksiz açılmasını sağlamak.
+- Aynı müşterinin CRM'de ikinci kez açılmasını önlemek.
+- Görüşme notlarını hızla, sesle, bir satış fırsatına dönüştürmek.
 
-1. **Fotoğraf:** Kamerayla çekilir ya da galeriden seçilir (mesaj başına en fazla 10 görsel).
-2. **Okuma:** Gemini kartı okur: ad, unvan, şirket, telefonlar, e-postalar, web sitesi, adres, sosyal medya, notlar.
-3. **Araştırma:** Şirketin resmi sitesi doğrulanır, Türkçe açıklama ve 3-6 etiket yazılır.
-4. **Form:** Hesap Oluştur formu dolar. Her alan elle düzeltilebilir.
-5. **Kayıt:** “Sisteme kaydet” (yazarak ya da sesle) ya da **CRM’e gönder** düğmesi. Önce mükerrer kontrolü yapılır, sonra hesap PlusClouds’ta açılır.
+## Neler yapar?
 
-Kart okumak tek başına hiçbir şey göndermez. Kayıt sadece kullanıcı isteyince yapılır.
+- **Kartvizit okuma:** Fotoğraftan şirket adı, kişi, unvan, telefon, e-posta, web sitesi ve adresi okur. Birden fazla fotoğraf (örneğin ön ve arka yüz) birlikte gönderilebilir.
+- **Şirket araştırması:** Şirketin resmi web sitesini bulup okur, Türkçe kısa bir açıklama ve sektörüne uygun etiketler yazar.
+- **Alan adından doldurma:** Sadece şirketin alan adını (ör. `ornek.com`) yazmanız yeterlidir; asistan siteyi açar ve formu doldurur.
+- **Müşteri (hesap) oluşturma:** PlusClouds'taki "Create Account" formunun aynısını doldurur. Siz kontrol edip onaylayınca hesabı CRM'de açar.
+- **Mükerrer kontrolü:** Aynı alan adı, telefon ya da şirket adıyla bir hesap zaten varsa durur ve size sorar.
+- **Yapay zeka ile zenginleştirme:** İsterseniz yeni hesabı PlusClouds'un yapay zekasıyla ek bilgilerle zenginleştirir.
+- **Fırsat oluşturma:** Görüşmeyi konuşarak anlatırsınız; asistan fırsat formunu (ad, aşama, tutar, olasılık, son tarih, açıklama) doldurur.
+- **Akıllı müşteri eşleştirme:** Müşteri adı yanlış duyulsa ya da eksik yazılsa bile doğru hesabı bulur; yazarken öneriler gösterir.
+- **Sohbet asistanı:** Yazarak ya da konuşarak soru sorabilirsiniz: şirketi araştır, rakipleri kimler, toplantı notu hazırla, tanışma e-postası yaz gibi.
 
-## Arayüz
+Kartı okutmak tek başına hiçbir şeyi CRM'e göndermez. Kayıt sadece siz istediğinizde yapılır.
 
-Sayfa **+ Hesap Oluştur** düğmesiyle açılır. Pencerede solda asistan, sağda form bulunur.
+## Nasıl kullanılır?
 
-| Alan | Ne işe yarar |
-|---|---|
-| Fotoğraf ekle / Kamerayla çek | Kartvizit görseli ekler. Arka kamera, 4K’ya kadar çözünürlük |
-| Mikrofon | Türkçe konuşarak yazdırır. Gemini yanlış duyulan kelimeleri düzeltir |
-| Hızlı düğmeler | Formu doldur, Şirketi araştır, Rakipleri kimler?, Toplantı notu, Tanışma e-postası |
-| Yapay zeka ile doldur | Alan adı yazılınca site açılır, şirket bilgileri forma gelir |
-| Hesap türü / Hesap adı / Açıklama / Telefon / Alan adı / Etiketler | PlusClouds Create Account alanları |
-| Beni başarı yöneticisi olarak ata | Hesapta size başarı yöneticisi rolü verir |
-| CRM’e gönder | Mükerrer kontrolünden sonra hesabı PlusClouds’ta açar |
+### Yeni müşteri eklemek
 
-## Kullanılan servisler ve modeller
+1. Sayfada **+ Hesap Oluştur** düğmesine basın. Solda asistan, sağda form açılır.
+2. Kamera simgesiyle kartvizitin fotoğrafını çekin ya da galeriden seçin ve gönderin.
+3. Asistan kartı okur, şirketi araştırır ve formu doldurur. Alanları kontrol edin, gerekirse düzeltin.
+4. Kartvizit yoksa **Şirket alan adı** kutusuna şirketin web adresini yazıp Enter'a basın.
+5. Hazır olunca **Hesabı oluştur** yazın, söyleyin ya da **CRM'e gönder** düğmesine basın.
+6. Aynı müşteri zaten varsa asistan sorar; "evet" derseniz yine de oluşturur.
+7. Sonuç sohbette görünür; bağlantıya tıklayıp hesabı PlusClouds'ta açabilirsiniz.
 
-| Ne | Ne için |
-|---|---|
-| **Google Gemini 3.5 Flash-Lite** (ücretsiz katman) | Kart okuma, sohbet, şirket açıklaması, etiketler, siteden şirket tanıma, ses düzeltme |
-| Tarayıcının ses tanıması (tr-TR) | Konuşmayı anında yazıya döker |
-| DuckDuckGo, Bing, Wikipedia | Şirket araştırması (ücretsiz, API anahtarı yok; ücretsiz Gemini’de Google araması kapalı) |
-| **PlusClouds API v4** | Hesap türleri, mükerrer kontrolü, hesap oluşturma |
+### Fırsat eklemek
 
-Model `.env` içindeki `LLM_MODEL` ile değiştirilebilir, kod değişikliği gerekmez.
+1. Pencerenin üstünden **Fırsatlar** sekmesine geçin (ya da **Fırsat Oluştur** düğmesine basın).
+2. Mikrofona basıp görüşmeyi anlatın, örneğin: "Örnek A.Ş. ile 10 bin dolarlık bulut paketi konuştuk, olasılık yüzde 60, ay sonuna kadar teklif vereceğiz."
+3. Asistan müşteriyi bulur ve formu doldurur. Kontrol edip **Fırsatı oluştur** düğmesine basın.
 
-## Mimari
+### İpuçları
 
-Tek bir Rust (axum) sunucusu, satışçının bilgisayarında çalışır. Tarayıcı sadece bu sunucuyla konuşur. Gemini ve PlusClouds anahtarları sadece `.env` dosyasında ve sunucu belleğinde durur.
+- **Sıfırla** düğmesi sohbeti ve formları temizler; yeni bir müşteriye geçerken kullanın.
+- Hızlı düğmeler (Formu doldur, Şirketi araştır, Rakipleri kimler?, Toplantı notu hazırla, Tanışma e-postası) sık sorulan işleri tek tıkla yapar.
+- Telefondan kullanırken **Telefonun kamerasını kullan** ile telefonun kendi kamerası açılır.
 
-| Dosya | Görev |
-|---|---|
-| `src/index.html` | Arayüz: sohbet, form, kamera, mikrofon (harici kütüphane yok) |
-| `src/main.rs` | Sunucu, adresler, gövde sınırları |
-| `src/guard.rs` | Güvenlik: Host/Origin kontrolü, hız sınırı, güvenlik başlıkları |
-| `src/agent.rs` | Kartvizit okuma, yeniden deneme |
-| `src/chat.rs` | Asistan sohbeti, ses düzeltme, web arama araçları |
-| `src/research.rs` | Resmi site doğrulama, açıklama, etiketler |
-| `src/websearch.rs` | Web arama ve sayfa okuma (sadece herkese açık adresler) |
-| `src/crm.rs` | PlusClouds: hesap türleri, mükerrer kontrolü, hesap oluşturma |
-| `src/models.rs` | Kartvizit veri modeli |
+## Gereksinimler
 
-### Sunucu adresleri
+- **Google Chrome** (sesli kullanım için gerekir; konuşmayı Chrome yazıya çevirir).
+- Mac ya da Windows bilgisayar ve internet bağlantısı.
+- Bir **PlusClouds hesabı** ve bu hesabın **API anahtarı** (profil > API Tokens).
+- PlusClouds **yapay zeka anahtarı** (yöneticinizden alınır).
 
-| Adres | Görev |
-|---|---|
-| `GET /` | Arayüz |
-| `GET /health` | Sağlık kontrolü |
-| `POST /extract-card` | 1-10 görselden kartvizit JSON’u |
-| `POST /chat` | Asistan sohbeti (metin, görsel, ses) |
-| `POST /transcribe` | Ses / konuşma metnini düzeltme |
-| `POST /api/research` | Şirket araştırması (site, açıklama, etiket) |
-| `POST /api/crm/check` | PlusClouds’ta mükerrer kontrolü |
-| `POST /api/crm/create` | PlusClouds’ta hesap oluşturma |
+## Kurulum (bir kez)
 
-## Veri ve güvenlik
+1. Rust'ı kurun (Terminal'e yapıştırın, sorulara Enter deyin):
+   ```bash
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   ```
+   Bitince Terminal'i kapatıp yeniden açın.
+2. Proje klasörüne girin ve ayar dosyasını oluşturun:
+   ```bash
+   cd kartvisit-asistani
+   cp .env.example .env
+   open -e .env
+   ```
+3. Açılan dosyada `buraya_...` yazan iki yere kendi anahtarlarınızı yazıp kaydedin:
+   - `PC_LLM_API_KEY` : PlusClouds yapay zeka anahtarı
+   - `PLUSCLOUDS_API_KEY` : PlusClouds API anahtarınız
+4. Uygulamayı başlatın:
+   ```bash
+   cargo run --release
+   ```
+   İlk açılış birkaç dakika sürer. Sonraki seferlerde sadece bu komut yeterlidir.
+5. Chrome'da şu adresi açın: **http://127.0.0.1:8000**
 
-- **Veritabanı yok.** Fotoğraflar ve okunan bilgiler sadece işlem sırasında bellekte tutulur, diske yazılmaz. Sohbet sadece açık sayfada durur.
-- Tek kalıcı kayıt yeri PlusClouds CRM’dir.
-- Sunucu varsayılan olarak sadece bu bilgisayardan açılır (`127.0.0.1:8000`).
-- Web sayfalarındaki metinler asistana kayıt yaptıramaz. Kayıt sadece kullanıcının kendi isteğiyle olur.
-- Mükerrer kontrolünde aynı alan adı, telefon ya da şirket adı bulunursa sistem durup sorar.
-- Uydurma telefonlar ve rehber siteleri (softonic, linkedin vb.) alan adı olarak kabul edilmez.
+Durdurmak için Terminal'de **Ctrl + C** tuşlarına basın.
 
-## Ayarlar (.env)
+## Gizlilik ve güvenlik
 
-| Değişken | Zorunlu | Açıklama |
-|---|---|---|
-| `LLM_API_KEY` | Evet | Google Gemini API anahtarı |
-| `LLM_BASE_URL` | Evet | `https://generativelanguage.googleapis.com/v1beta/openai` |
-| `LLM_MODEL` | Evet | `gemini-3.5-flash-lite` |
-| `PLUSCLOUDS_API_KEY` | Evet | PlusClouds API token’ı (hesaplar bu kullanıcı adına açılır) |
-| `LLM_RESPONSE_FORMAT` | Hayır | `json_object` (Gemini için) |
-| `LLM_MAX_RETRIES` | Hayır | Model yoğunken tekrar sayısı (varsayılan 3) |
-| `PLUSCLOUDS_TIMEOUT_SECS` | Hayır | PlusClouds zaman aşımı (varsayılan 60) |
-| `TRANSCRIBE_MODEL` | Hayır | Ses düzeltme için ayrı model |
-| `BIND_ADDR` | Hayır | `0.0.0.0:8000` telefondan erişim açar (ağdaki herkes erişebilir) |
-| `RATE_LIMIT_PER_MIN` | Hayır | Dakikada en fazla istek (varsayılan 120) |
+- Anahtarlarınız sadece kendi bilgisayarınızdaki `.env` dosyasında durur. Bu dosyayı kimseyle paylaşmayın.
+- Uygulama varsayılan olarak sadece sizin bilgisayarınızdan açılır.
+- Fotoğraflar ve sohbet bilgisayarınıza kaydedilmez; tek kalıcı kayıt yeri PlusClouds CRM'dir.
+- Hesaplar ve fırsatlar, API anahtarı kime aitse onun adına açılır.
 
-## Testler
+## Sorun olursa
 
-```bash
-cargo test
-```
-
-62 otomatik test (kart okuma, sohbet blokları, güvenlik, CRM mantığı).
-
-## Bilinen eksikler
-
-- Etiketler ve “yapay zeka ile zenginleştir” PlusClouds’a henüz gönderilmiyor.
-- Telefondan canlı kamera için güvenli (https) adres gerekiyor. http ile açıldığında telefonun kendi kamerası açılır.
-- Ücretsiz Gemini yoğun saatlerde gecikebilir.
+- **`cargo: command not found`:** Terminal'i kapatıp açın ya da kurulumun 1. adımını tekrarlayın.
+- **Sayfa açılmıyor ("Cannot GET /"):** Adresi tam olarak `http://127.0.0.1:8000` yazın. Olmazsa `.env` dosyasına `BIND_ADDR=127.0.0.1:8001` ekleyip `http://127.0.0.1:8001` adresini açın.
+- **Mikrofon çalışmıyor:** Sayfayı Google Chrome ile açın ve mikrofon iznini verin.
+- **"Model çok yoğun" uyarısı:** Biraz bekleyip tekrar deneyin.
+- **PlusClouds hatası:** `.env` içindeki `PLUSCLOUDS_API_KEY` değerini kontrol edin.

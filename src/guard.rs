@@ -181,6 +181,16 @@ pub async fn guard(req: Request, next: Next) -> Response {
         "permissions-policy",
         HeaderValue::from_static("camera=(self), microphone=(self), geolocation=()"),
     );
+    // Sayfa sadece kendi sunucumuzla konuşur: araya kötü niyetli bir metin sızsa bile
+    // başka bir siteye veri gönderemez, dış betik yükleyemez.
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; \
+             img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; \
+             base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        ),
+    );
     resp
 }
 
